@@ -1,0 +1,1750 @@
+/* =====================================================================
+   WORLD ENGINE : GENESIS 1.0  (Genesis Core + World Engine; built from Genesis Beta 1.0)
+   1.1: no twin cards for one place/item/creature (old twins are merged), items
+   never become places, gear keeps one entry per item, weapons move from outfit
+   to gear, new characters get a full starting status, Retry never comes back blank.
+   Keeps Story Cards updated with each character's:
+     Location, Outfit, Equipment, Injuries, Mood, Relationships
+   plus a "Current Scene" card: where the player is + who's with them.
+
+   How it works:
+   - About every 10 turns (change TRACK.every), on a turn where the player
+     presses Continue, the AI spends that turn writing hidden tracker tags
+     (that turn shows nothing in the story). The Output script reads the
+     tags and updates/creates the Story Cards.
+   - Every normal turn, a one-line "Current scene" note keeps the AI on track.
+   - When the scene location changes, the player AND everyone in the
+     party move there automatically.
+   - Type /update to update the tracker right away (then press Continue).
+
+   ZERO SETUP: players just write Plot Essentials and make Story Cards as
+   normal (type "character" for people). On the first turns the script
+   works out the player, location and party by itself, adds a [Status]
+   block to every character card, and makes a "Current Scene" card.
+
+   PLAYER CARD FROM PLOT ESSENTIALS: add a "PLAYER CHARACTER" block to Plot
+   Essentials (Name: / Looks: / Outfit: ... with ${...} placeholders) and the
+   player's card is made on the first turn. See readPlayerBlock below.
+
+   PERSONALITY: every character gets a lasting "Personality:" line. It only
+   changes after a major story event (at most once per 25 turns), and a
+   "Shaped by:" line records what changed them.
+
+   WORLD ENGINE: location cards get a [World] section (Condition, Control,
+   Recent known events, Rumors). Facts only come from what happens there or news
+   from someone who was there recently; anything else stays a rumor.
+
+   MIND ENGINE: non-player characters get a [Mind] section (Goal, Thoughts,
+   Memories) that the story AI reads, so NPCs act on their own goals.
+
+   CODEX ENGINE: named factions, creatures and lore get their own cards,
+   and new facts about them are added under [Codex] "Known:".
+
+   FORGE ENGINE: special NAMED equipment, weapons, clothing, ships and vehicles
+   (made by the player or the AI) get their own cards with Owner, Type,
+   Condition, Where, Abilities and History. Ordinary gear is ignored.
+
+   GENESIS ENGINE SWITCHES: a "Genesis Engine" story card lets players turn
+   each engine on or off.
+
+   Plays nicely with other scripts: it only touches its own kinds of cards and
+   never uses a turn another script is using for its own AI task.
+
+   Paste each section into the matching tab in the Scenario > Scripts
+   editor (Library, Input, Context, Output), replacing what's there.
+
+   TAG / COMMAND CHEAT SHEET   (Name | field | value)
+   Scene & party
+     Scene | loc     | Old Mill          player + whole party move here
+     Scene | join    | Kai, Mara         add to party (they move to scene)
+     Scene | leave   | Kai               remove from party
+     Scene | party   | Kai, Mara         replace whole party
+     Scene | player  | Aria              set the player character's name
+   Characters (use a comma list of names to update a group at once)
+     Kai, Mara | loc | Forest            set location
+     Mara | outfit   | green cloak       set outfit
+     Mara | gear+    | rope, lantern     add equipment
+     Mara | gear-    | torch             remove equipment
+     Mara | gear     | sword, shield     replace all equipment
+     Mara | injury+  | sprained ankle    add injury
+     Mara | injury-  | sprained ankle    remove (healed) injury
+     Mara | mood     | anxious, hopeful  set current mood
+     Mara | rel      | Kai: trusts him   set relationship
+     Mara | rel-     | Kai               remove relationship
+     Mara | desc     | A tall ranger...  description for a new character
+     Mara | personality | brave, blunt    set her personality
+     Mara | grow     | colder, guarded because Kai betrayed her
+                                       personality changed by a big event
+   /untrack Mara   stop tracking someone (deleting a card the tracker made does the same)
+   /retrack Mara   track them again
+   Places
+     Old Mill | place | A ruined mill.   create/describe a Location card
+   World Engine
+     Old Mill | condition | half burned  how the place is now
+     Old Mill | control   | Iron Guild   who holds it
+     Old Mill | event+    | raided at dawn
+     Old Mill | rumor+    | the Guild left (from Kai)    hearsay
+     Old Mill | confirm   | the Guild left               rumor becomes fact
+   Mind Engine
+     Kai | goal | pay off his debt       Kai | thought | she can't know
+     Kai | memory+ | Mara saved him at the docks
+   Codex Engine
+     Iron Guild | faction | A ruthless merchant league.
+     Iron Guild | fact+ | They control the north harbour.
+   Forge Engine
+     Moonblade | item | A silver dagger forged in Blackreef.
+     Moonblade | owner | Rhea         Moonblade | type | weapon
+     Moonblade | condition | cracked  Moonblade | where | Saltmere
+     Moonblade | ability+ | glows near the dead
+     Moonblade | history+ | infused with a mana stone
+   New characters and new places the player travels to get their own cards
+   automatically; the AI fills in their description on the next update.
+   ===================================================================== */
+
+
+/* ============================ LIBRARY ============================ */
+
+const TRACK = {
+  every: 10,                      // run a tracker check every N turns
+  noteWindow: 1500,               // the scene note goes before the last paragraph only if it is this close to the end
+  showSceneEachTurn: true,        // add a 1-line "Current scene" note every turn
+  setupEvery: 3,                  // until player + location are known, check every N turns
+  characterType: "character",     // type used for cards the script creates
+  characterTypes: ["character", "npc", "companion"],  // card types that get a status block
+  placeType: "location",
+  sceneTitle: "Current Scene",
+  sceneType: "scene",
+  header: "[Status]",             // status block always sits at the BOTTOM of a card
+  growthCooldown: 25,             // a character's personality can change at most once per N turns
+  shapedByKeep: 3,                // how many past life-changing events to list on a card
+  // World Engine
+  keepEvents: 3,                  // recent known events kept per place
+  keepRumors: 3,                  // rumors kept per place
+  freshTurns: 30,                 // news from someone who was at a place within N turns counts as fact
+  // Mind Engine
+  keepMemories: 5,                // memories kept per NPC
+  // Codex Engine
+  codexTypes: ["faction", "creature", "lore"],
+  codexPerUpdate: 3,              // at most N new codex cards per update
+  keepFacts: 5,                   // known facts kept per codex card
+  // Forge Engine
+  forgeType: "equipment",         // card type for special named equipment
+  forgeTypes: ["equipment", "item"],   // "item" = cards made by older versions
+  forgePerUpdate: 3,              // at most N new equipment cards per update
+  keepAbilities: 6,
+  keepHistory: 5,
+  // ordinary gear: a lone word like this is never a special named item
+  plainGear: /^(the\s+)?(sword|dagger|knife|axe|spear|bow|crossbow|shield|helmet|armou?r|mail|cloak|coat|robe|boots?|gloves?|hat|ring|amulet|necklace|staff|wand|club|mace|hammer|rope|torch|lantern|pack|bag|ship|boat|cart|wagon|car|bike|gun|pistol|rifle|blade|bracers?|belt|tunic|dress|shirt|trousers|pants)s?$/i,
+  // text that shows another script is running its own AI task this turn
+  otherScriptTask: /parenthetical task followed by the story|ignore previous instructions|%@GEN@%|%@COM@%/i,
+  fields: [
+    { key: "loc",    label: "Location",      kind: "text" },
+    { key: "outfit", label: "Outfit",        kind: "text" },
+    { key: "gear",   label: "Equipment",     kind: "list" },
+    { key: "injury", label: "Injuries",      kind: "list" },
+    { key: "mood",   label: "Mood",          kind: "text" },
+    { key: "rel",    label: "Relationships", kind: "map"  },
+  ],
+};
+
+// the tracker keeps its own data in state.autoTracker (never clashes with other scripts)
+const T = () => (state.autoTracker = state.autoTracker || {});
+
+const ALIASES = { location: "loc", equipment: "gear", injuries: "injury", relationship: "rel",
+  events: "event", rumors: "rumor", abilities: "ability", effect: "ability", effects: "ability", owners: "owner", rumour: "rumor", rumours: "rumor", thoughts: "thought",
+  memories: "memory", facts: "fact", goals: "goal" };
+// which engine each tag field belongs to (anything else is the Character Engine)
+const FIELD_ENGINE = { condition: "world", control: "world", event: "world", rumor: "world", confirm: "world",
+  goal: "mind", thought: "mind", memory: "mind",
+  faction: "codex", creature: "codex", lore: "codex", fact: "codex",
+  item: "forge", equipment: "forge", owner: "forge", type: "forge", where: "forge", ability: "forge", history: "forge" };
+// fields the Forge Engine understands when the name is an equipment card
+const FORGE_FIELDS = ["item", "equipment", "owner", "type", "where", "ability", "history", "condition", "fact", "desc", "description", "loc"];
+const KNOWN_FIELDS = [...Object.keys(FIELD_ENGINE), "loc", "name", "rename", "outfit", "gear", "injury", "mood", "rel", "desc", "description",
+  "personality", "grow", "growth", "place", "player", "join", "leave", "party"];
+const SCENE_NAMES = ["scene", "current scene", "party", "group", "player", "you"];
+
+// AI Dungeon strips [brackets] and <angle brackets> from AI replies, so the AI
+// writes tags as @@Name|field|value@@  ([[...]] still works when typed by hand)
+const TAG_RE = /(?:@@|\[\[)\s*([^|@\[\]\n]+?)\s*\|\s*([^|@\[\]\n]+?)\s*\|\s*([^@\[\]\n]+?)\s*(?:@@|\]\])/g;
+
+const lc = s => (s || "").trim().toLowerCase();
+const EMPTY_WORDS = /^(none|nothing|empty|n\/a|na|-|no items?|no equipment|unknown)$/i;
+const splitList = s => (s || "").split(/\s*,\s*/).map(x => x.trim()).filter(x => x && !EMPTY_WORDS.test(x));
+// one key for names that differ only in "the", case, hyphens or punctuation
+//   "The Rusty Blade" = "Rusty Blade",  "Purple-Scaled Creature" = "Purple Scaled Creature"
+const normKey = s => lc(s).replace(/[\u2019`]/g, "'").replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9']+/g, " ").trim();
+// an item without its condition words: "Worn Dagger" = "chipped dagger" = "dagger"
+const CONDITION_WORDS = /^(worn|chipped|cracked|broken|rusty|rusted|old|new|sharp|dull|battered|damaged|repaired|polished|dented|bloodied|bloody|stained|torn|tattered|scratched|nicked|bent|well maintained|well-maintained|trusty|shiny|small|simple|plain|spare|his|her|their|its|my|your|a|an|the|some)\s+/i;
+function baseItem(s) {
+  let x = normKey(s), prev;
+  do { prev = x; x = x.replace(CONDITION_WORDS, ""); } while (x !== prev);
+  return x.replace(/(es|s)$/, "");
+}
+// weapons/shields the AI sometimes lists as clothing
+const WEAPON_WORD = /\b(sword|longsword|shortsword|greatsword|broadsword|dagger|daggers|knife|knives|axe|spear|bow|crossbow|shield|staff|wand|club|mace|hammer|warhammer|gun|pistol|rifle|blade|rapier|sabre|saber|cutlass|katana|halberd|lance|whip|sling|quiver|arrows)$/i;
+// things people carry (never places): "Dagger", "Adventurer's License", "pouch of coins"
+const ITEM_WORD = /\b(sword|longsword|shortsword|greatsword|dagger|daggers|knife|axe|spear|bow|crossbow|shield|helmet|helm|armou?r|breastplate|cloak|boots?|gloves?|ring|amulet|necklace|staff|wand|club|mace|rope|torch|lantern|backpack|satchel|pouch|purse|coins?|license|licence|permit|badge|letter|map|key|scroll|potion|vial|flask|gun|pistol|rifle|bracers?|belt|phone|ticket|compass|lockpicks?|whip|rapier|sabre|saber|cutlass|katana|quiver|arrows?)$/i;
+const splitNames = s => (s || "").split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
+
+// "You" and "the stranger" are not names: the tracker never makes cards for them.
+const YOU_WORDS = ["you", "your", "yours", "yourself", "me", "i", "myself", "player", "the player", "mc", "main character", "protagonist"];
+const isYou = s => YOU_WORDS.includes(lc(s));
+const NOT_NAME_START = /^(the|a|an|some|that|this|another|unknown|unnamed|nameless|mysterious|hooded)\s/i;
+const ROLE_WORDS = ["stranger", "man", "woman", "guard", "guards", "sailor", "soldier", "figure", "person",
+  "people", "merchant", "boy", "girl", "child", "kid", "someone", "everyone", "nobody", "crowd", "he", "she",
+  "they", "him", "her", "them", "villager", "traveler", "traveller", "bandit", "thug", "innkeeper", "barkeep",
+  "bartender", "shopkeeper", "priest", "knight", "captain", "officer", "voice", "creature", "beast",
+  "keeper", "innkeep", "owner", "clerk", "vendor", "waiter", "waitress", "maid", "servant", "farmer", "hunter",
+  "healer", "elder", "chief", "leader", "boss", "lad", "lass", "patron", "patrons", "customer", "drunk", "beggar"];
+// engine section words are never a character's name ("Mind", "Status", ...)
+const SECTION_WORD = /^(mind|minds|status|world|codex|forge|scene|lore|character|characters|equipment|special equipment|places?)$/i;
+function isRealName(n) {
+  const x = lc(n);
+  if (!x || isYou(x) || NOT_NAME_START.test(x) || SECTION_WORD.test(x)) return false;
+  // "No new joiners", "nobody", "none": the AI saying there is no one, never a name
+  if (/^(no|none|nobody|noone|no-one|nothing|n\/a|-+)$/.test(x) || /^(no|not|nobody|none)\s/.test(x)) return false;
+  const words = x.split(/\s+/);
+  return !ROLE_WORDS.includes(words[words.length - 1]);
+}
+
+// Untracked names: set with /untrack, or automatically when a player deletes a card
+// the tracker made. The tracker never updates or re-creates them (/retrack undoes it).
+const untrackedList = () => (T().untracked = T().untracked || []);
+const isUntracked = n => untrackedList().some(u => u === lc(n) || u === firstWord(n) || firstWord(u) === lc(n));
+
+function currentTurn() {
+  return (typeof info !== "undefined" && info && info.actionCount) || history.length || 0;
+}
+function sceneIncomplete() {
+  const sc = readScene(findCard(TRACK.sceneTitle));
+  return !sc.loc;
+}
+// A tracker update uses one AI turn (it shows nothing in the story), so automatic
+// updates wait for a turn where the player pressed Continue instead of typing.
+// If nobody presses Continue, an update is forced after twice the interval.
+function isCheckTurn() {
+  const t = currentTurn();
+  const typed = !!T().typedThisTurn;
+  T().typedThisTurn = false;
+  if (T().forceCheck || T().pendingCheck) return true;
+  if (T().retryCheck && !typed) return true;      // last update came back almost empty: retry on Continue
+  const last = T().lastCheckTurn || 0;
+  const every = sceneIncomplete() ? TRACK.setupEvery : TRACK.every;
+  const since = t - last;
+  if (since < every) return false;
+  return !typed || since >= every * 2;
+}
+
+// ---- cards ----
+
+const isCharCard = c => TRACK.characterTypes.includes(lc(c.type));
+const firstWord = s => lc(s).split(/\s+/)[0];
+
+// The tracker only reads/writes its own kinds of cards. Cards made by other scripts
+// (e.g. "Brain" or "class" cards, config cards) are left alone.
+const isCodexCard = c => TRACK.codexTypes.includes(lc(c.type));
+const isForgeCard = c => TRACK.forgeTypes.includes(lc(c.type));
+const isTrackerCard = c => isCharCard(c) || isCodexCard(c) || isForgeCard(c) || [lc(TRACK.placeType), lc(TRACK.sceneType)].includes(lc(c.type));
+
+function findCard(name, type) {
+  const n = lc(name);
+  if (!n) return null;
+  const exact = storyCards.find(c => isTrackerCard(c) && lc(c.title) === n);
+  if (exact) return exact;
+  // same name written a little differently ("The Rusty Blade" / "Rusty Blade"): same card
+  const k = normKey(name);
+  const sameType = c => !type || lc(c.type) === lc(type) || (TRACK.characterTypes.includes(lc(type)) && isCharCard(c));
+  const near = storyCards.find(c => isTrackerCard(c) && sameType(c) && normKey(c.title) === k);
+  if (near) return near;
+  // places: a place card also answers to its other names (trigger keys)
+  if (lc(type) === lc(TRACK.placeType))
+    return storyCards.find(c => lc(c.type) === lc(TRACK.placeType) && splitList(c.keys).some(x => normKey(x) === k)) || null;
+  if (!TRACK.characterTypes.includes(lc(type))) return null;
+  // Character lookups are forgiving, so player-made cards are matched even if
+  // the AI uses a nickname/first name: trigger keys, then first name.
+  return storyCards.find(c => isCharCard(c) && splitList(c.keys).some(k => lc(k) === n))
+      || storyCards.find(c => isCharCard(c) && firstWord(c.title) === firstWord(n));
+}
+
+function getOrCreateCard(name, type, entry) {
+  let card = findCard(name, type);
+  if (card) return card;
+  const marker = "__tracker_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+  addStoryCard(marker, "", type);
+  card = storyCards.find(c => c.keys === marker);
+  if (!card) return null;
+  card.title = name;
+  card.keys = name;          // trigger = the name; add nicknames yourself later
+  card.type = type;
+  card.entry = entry || name + ".";
+  if (TRACK.characterTypes.includes(lc(type)) || lc(type) === lc(TRACK.placeType) || TRACK.codexTypes.includes(lc(type)) || TRACK.forgeTypes.includes(lc(type))) {
+    const made = (T().made = T().made || []);
+    if (!made.some(m => m.n === lc(name))) made.push({ n: lc(name), t: type });
+  }
+  return card;
+}
+
+// two descriptions of the same place ("Dense, mossy woodland..." twice under two names)
+function similarText(a, b) {
+  const words = t => new Set(lc(t).replace(/[^a-z ]+/g, " ").split(/\s+/).filter(w => w.length > 3));
+  const A = words(a), B = words(b);
+  const small = Math.min(A.size, B.size);
+  if (small < 4) return false;
+  let both = 0; A.forEach(w => { if (B.has(w)) both++; });
+  return both / small >= 0.8;
+}
+// a place card for this name, or an existing place with the same description
+// (the AI sometimes renames a place: "Western Woods", then "Low Level Forest")
+function placeCardFor(name, desc) {
+  const card = findCard(name, TRACK.placeType);
+  if (card || !desc) return card;
+  const twin = storyCards.find(c => lc(c.type) === lc(TRACK.placeType) && !hasPlaceholderBody(c) && similarText(cardBody(c), desc));
+  if (twin) addKey(twin, name);
+  return twin || null;
+}
+function addKey(card, name) {
+  const keys = splitList(card.keys);
+  if (!keys.some(k => normKey(k) === normKey(name))) { keys.push(name.trim()); card.keys = keys.join(", "); }
+}
+// is this a name for a place (not a thing someone carries)?
+function carriedBySomeone(name) {
+  const k = baseItem(name);
+  return !!k && storyCards.some(c => isCharCard(c) && splitList(readStatus(c.entry).gear).some(g => baseItem(g) === k));
+}
+function looksLikeItem(name) {
+  const n = (name || "").trim();
+  return TRACK.plainGear.test(n) || ITEM_WORD.test(n) || /['\u2019]s\s/i.test(n) || carriedBySomeone(n);
+}
+const properName = n => /^(the\s+)?[A-Z0-9]/.test((n || "").trim());
+
+// character card for a name: real names get a card made for them, while "You",
+// "the stranger" etc. only match a card a player made with exactly that title
+function trackedCharCard(name, create) {
+  if (!name || isYou(name) || isUntracked(name)) return null;
+  if (!isRealName(name)) return storyCards.find(c => isCharCard(c) && lc(c.title) === lc(name)) || null;
+  return create ? getOrCreateCard(name, TRACK.characterType) : findCard(name, TRACK.characterType);
+}
+
+// ---- card sections ----
+// A card is: the description (body), then engine sections in this order:
+//   [Status] (Character Engine)  [Mind] (Mind Engine)  [World] (World Engine)  [Codex] (Codex Engine)  [Forge] (Forge Engine)
+const SECTIONS = ["[Status]", "[Mind]", "[World]", "[Codex]", "[Forge]"];
+function splitCard(entry) {
+  entry = entry || "";
+  const pos = SECTIONS.map(h => [h, entry.indexOf(h)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]);
+  const body = (pos.length ? entry.slice(0, pos[0][1]) : entry).trim();
+  const blocks = {};
+  pos.forEach(([h, i], k) => { blocks[h] = entry.slice(i + h.length, k + 1 < pos.length ? pos[k + 1][1] : entry.length).trim(); });
+  return { body, blocks };
+}
+function joinCard(card, body, blocks) {
+  let e = (body || "").trim();
+  for (const h of SECTIONS) if (blocks[h] !== undefined) e += (e ? "\n\n" : "") + h + (blocks[h] ? "\n" + blocks[h] : "");
+  card.entry = e;
+}
+function readFields(text, labels) {
+  const o = {};
+  for (const l of labels) {
+    const m = (text || "").match(new RegExp("^" + l + ":[ \\t]*(.*)$", "mi"));
+    const v = m ? m[1].trim() : "";
+    o[l] = lc(v) === "none" ? "" : v;
+  }
+  return o;
+}
+const writeFields = (labels, o) => labels.map(l => l + ": " + (o[l] || "none")).join("\n");
+// add an item to a "; "-separated list (no near-duplicates), keeping the last N
+function pushItem(list, item, keep, compare) {
+  const items = (list || "").split(/\s*;\s*/).filter(Boolean);
+  const key = lc(compare || item).slice(0, 25);
+  if (!items.some(x => lc(x).startsWith(key))) items.push(item);
+  return items.slice(-keep).join("; ");
+}
+function dropItem(list, item) {
+  const key = lc(item).replace(/\s*\(.*\)\s*$/, "").slice(0, 25);
+  return (list || "").split(/\s*;\s*/).filter(x => x && !lc(x).includes(key) && !key.includes(lc(x).replace(/\s*\(.*\)\s*$/, "").slice(0, 25))).join("; ");
+}
+
+// A card made by the tracker starts with just "Name." as its description.
+function cardBody(card) {
+  return splitCard(card.entry).body;
+}
+// A character's body is: description text, then "Personality:" and "Shaped by:"
+// lines, then the [Status] block. These helpers keep the three parts apart.
+const TRAIT_LINE = /^[ \t]*(Personality|Shaped by)[ \t]*:[ \t]*(.*)$/gmi;
+function bodyParts(card) {
+  const body = cardBody(card);
+  const traits = {};
+  body.replace(TRAIT_LINE, (_, k, v) => { traits[lc(k)] = v.trim(); return ""; });
+  return { text: body.replace(TRAIT_LINE, "").replace(/\n{3,}/g, "\n\n").trim(), traits };
+}
+function writeBody(card, text, traits) {
+  const sp = splitCard(card.entry);
+  let body = (text || "").trim();
+  if (traits.personality) body += (body ? "\n" : "") + "Personality: " + traits.personality;
+  if (traits["shaped by"]) body += "\nShaped by: " + traits["shaped by"];
+  joinCard(card, body, sp.blocks);
+}
+function hasPlaceholderBody(card) {
+  const b = bodyParts(card).text.replace(/\.$/, "");
+  return !b || lc(b) === lc(card.title);
+}
+function setBody(card, text) {
+  text = text.trim(); if (!/[.!?]$/.test(text)) text += ".";
+  writeBody(card, text, bodyParts(card).traits);
+}
+// does the card already say what this person is like? (a Personality line, or
+// "personality:" written anywhere in a description the player wrote themselves)
+function hasPersonality(card) {
+  return !!bodyParts(card).traits.personality || /\bpersonality\s*:/i.test(bodyParts(card).text);
+}
+function setPersonality(card, value) {
+  const p = bodyParts(card);
+  p.traits.personality = value.replace(/\.$/, "");
+  writeBody(card, p.text, p.traits);
+  (T().grown = T().grown || {})[lc(card.title)] = currentTurn();   // a new personality settles first
+}
+// rare growth: a major event changed who they are (with a cooldown per character)
+function growPersonality(card, value) {
+  const m = value.match(/^(.*?)\s+(?:because|after|since)\s+(.+)$/i);
+  if (!m && !T().typing) return false;   // the AI must say what changed them
+  const now = currentTurn();
+  const grown = (T().grown = T().grown || {});
+  const last = grown[lc(card.title)];
+  if (last !== undefined && now - last < TRACK.growthCooldown) return false;
+  const p = bodyParts(card);
+  p.traits.personality = (m ? m[1] : value).replace(/\.$/, "");
+  if (m) {
+    const events = (p.traits["shaped by"] || "").split(/\s*;\s*/).filter(Boolean);
+    events.push(m[2].replace(/\.$/, "") + " (turn " + now + ")");
+    p.traits["shaped by"] = events.slice(-TRACK.shapedByKeep).join("; ");
+  }
+  writeBody(card, p.text, p.traits);
+  grown[lc(card.title)] = now;
+  return true;
+}
+// names of tracked characters/places that still need a description
+// (skips names another script has already written a card for)
+const cleanTitle = t => lc((t || "").replace(/^[^\u200B]*\u200B\s*/, ""));
+function describedElsewhere(card) {
+  return storyCards.some(o => o !== card && !isTrackerCard(o) && lc(o.type) !== "brain" && cleanTitle(o.title) === lc(card.title));
+}
+function needsPersonality() {
+  return storyCards
+    .filter(c => isCharCard(c) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && !hasPersonality(c))
+    .map(c => c.title).slice(0, 8);
+}
+function needsDescription() {
+  return storyCards
+    .filter(c => (isCharCard(c) || lc(c.type) === lc(TRACK.placeType)) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && hasPlaceholderBody(c) && !describedElsewhere(c))
+    .map(c => c.title).slice(0, 8);
+}
+
+// new characters that still need their starting status (outfit, gear, mood),
+// asked for at most 3 updates each
+function needsStartingStatus() {
+  const asked = (T().statusAsked = T().statusAsked || {});
+  return storyCards
+    .filter(c => isCharCard(c) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && (asked[lc(c.title)] || 0) < 3)
+    .filter(c => { const st = readStatus(c.entry); return !st.outfit || !st.mood; })
+    .map(c => c.title).slice(0, 6);
+}
+
+// ---- character status block ----
+
+function readStatus(entry) {
+  const f = readFields(splitCard(entry).blocks["[Status]"] || "", TRACK.fields.map(x => x.label));
+  const s = {};
+  for (const x of TRACK.fields) s[x.key] = f[x.label];
+  return s;
+}
+
+function writeStatus(card, s) {
+  const sp = splitCard(card.entry);
+  sp.blocks["[Status]"] = TRACK.fields.map(f => f.label + ": " + (s[f.key] || "none")).join("\n");
+  joinCard(card, sp.body, sp.blocks);
+}
+
+// "Worn Dagger" replaces "chipped dagger" (same item, new condition) instead of
+// being listed twice; "nothing" / "none" never stay in a list
+function updateList(current, op, value) {
+  let items = splitList(current);
+  const list = splitList(value);
+  const same = (a, b) => lc(a) === lc(b) || (!!baseItem(a) && baseItem(a) === baseItem(b)) || sameItemInside(a, b);
+  if (op === "")       items = list;
+  else if (op === "-") items = items.filter(i => !list.some(v => same(v, i)));
+  else list.forEach(v => {
+    const i = items.findIndex(x => same(x, v));
+    if (i >= 0) items[i] = v; else items.push(v);
+  });
+  const out = [];
+  items.forEach(v => { if (!out.some(x => same(x, v))) out.push(v); });
+  return out.join(", ");
+}
+// "Shield and longsword. A polished breastplate, greaves" -> outfit without the
+// weapons, which go to Equipment instead
+function splitOutfit(value) {
+  const keep = [], gear = [];
+  for (const seg of (value || "").split(/\s*[.;,]\s*/).map(x => x.trim()).filter(Boolean)) {
+    const parts = seg.replace(/^(and|with)\s+/i, "").split(/\s+(?:and|&)\s+/i).map(x => x.trim()).filter(Boolean);
+    if (parts.length && parts.every(x => WEAPON_WORD.test(x) && x.split(/\s+/).length <= 4))
+      parts.forEach(x => gear.push(x.replace(/^(a|an|the|his|her|their)\s+/i, "")));
+    else keep.push(seg);
+  }
+  return { outfit: keep.join(", "), gear };
+}
+
+// stored as:  Kai (wary friend), Jon (hostile)
+function updateMap(current, op, value, player) {
+  const who2 = w => (player && isYou(w) ? player : w.trim());   // "You" -> the player's name
+  const map = [];
+  splitList(current).forEach(p => {
+    const m = p.match(/^(.*?)\s*\((.*)\)$/);
+    if (!m) return;
+    const w = who2(m[1]), i = map.findIndex(e => lc(e[0]) === lc(w));
+    if (i >= 0) map[i][1] = m[2].trim(); else map.push([w, m[2].trim()]);
+  });
+  const idx = who => map.findIndex(e => lc(e[0]) === lc(who));
+  if (op === "-") {
+    splitList(value).forEach(w => { const i = idx(who2(w)); if (i >= 0) map.splice(i, 1); });
+  } else {
+    const m = value.match(/^([^:]+):\s*(.+)$/);
+    if (!m) return current;
+    const who = who2(m[1]), how = m[2].replace(/[(),]/g, " ").replace(/\s+/g, " ").trim();
+    const i = idx(who);
+    if (i >= 0) map[i][1] = how; else map.push([who, how]);
+  }
+  return map.map(e => e[0] + " (" + e[1] + ")").join(", ");
+}
+
+// where each character has been, and when (the World Engine trusts news only from
+// people who were at a place recently)
+function noteVisit(name, place) {
+  if (!name || !place) return;
+  const v = (T().visits = T().visits || {});
+  (v[lc(name)] = v[lc(name)] || {})[lc(place)] = currentTurn();
+}
+function wasThereRecently(name, place) {
+  const t = ((T().visits || {})[lc(name)] || {})[lc(place)];
+  return t !== undefined && currentTurn() - t <= TRACK.freshTurns;
+}
+
+// ---- names, memories, items, sub-places ----
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// "Towering spirit of silver beauty, the Moon Spirit" -> the Moon Spirit card
+function formerCardIn(desc, newName) {
+  const pl = lc(readScene(findCard(TRACK.sceneTitle)).player || "");
+  return storyCards.find(c => {
+    if (!isCharCard(c) || lc(c.title) === lc(newName) || lc(c.title) === pl) return false;
+    const t = (c.title || "").replace(/^the\s+/i, "").trim();
+    if (t.length < 4) return false;
+    const re = new RegExp("(?:,|;|\u2014|\u2013|\\bknown as|\\bcalled|\\bformerly|\\baka|\\balso|\\bonce)\\s*(?:the\\s+)?" + escRe(t) + "\\b(?!['\u2019]s)", "i");
+    return re.test(desc || "");
+  }) || null;
+}
+// one character card takes over another's details, then the other card is removed
+function mergeCharCards(keep, drop) {
+  const a = splitCard(keep.entry), b = splitCard(drop.entry);
+  const body = hasPlaceholderBody(keep) && !hasPlaceholderBody(drop) ? b.body : a.body;
+  const blocks = Object.assign({}, b.blocks, a.blocks);
+  if (a.blocks["[Mind]"] !== undefined && b.blocks["[Mind]"] !== undefined) {
+    const m1 = readFields(a.blocks["[Mind]"], MIND), m2 = readFields(b.blocks["[Mind]"], MIND);
+    if (m2.Goal) m1.Goal = m2.Goal;
+    if (m2.Thoughts) m1.Thoughts = m2.Thoughts;
+    (m2.Memories || "").split(/\s*;\s*/).filter(Boolean).forEach(x => {
+      const mem = (m1.Memories || "").split(/\s*;\s*/).filter(Boolean);
+      if (!mem.some(y => sameMemory(y, x))) m1.Memories = pushItem(m1.Memories, x, TRACK.keepMemories);
+    });
+    blocks["[Mind]"] = writeFields(MIND, m1);
+  }
+  joinCard(keep, body, blocks);
+  const s1 = readStatus(keep.entry), s2 = readStatus(drop.entry);
+  for (const f of TRACK.fields) {
+    if (!s2[f.key]) continue;
+    if (!s1[f.key] || f.kind === "text") s1[f.key] = s2[f.key];      // the newer card's news wins
+    else if (f.kind === "list") s1[f.key] = updateList(s1[f.key], "+", s2[f.key]);
+    else if (f.kind !== "text" && !lc(s1[f.key]).includes(lc(s2[f.key]))) s1[f.key] = s1[f.key] + ", " + s2[f.key];
+  }
+  writeStatus(keep, s1);
+  splitList(drop.keys).forEach(k => addKey(keep, k));
+  T().made = (T().made || []).filter(m => m.n !== lc(drop.title));
+  const i = storyCards.indexOf(drop);
+  if (i >= 0) removeStoryCard(i);
+}
+// a character gets a new name: rename the card (never make a second one)
+function renameCharacter(oldName, newName) {
+  newName = (newName || "").trim().replace(/["\u201d.]+$/, "").trim();
+  if (!oldName || !newName || !isRealName(newName) || lc(oldName) === lc(newName) || isUntracked(newName)) return;
+  const old = findCard(oldName, TRACK.characterType);
+  if (!old || !isCharCard(old) || lc(old.title) === lc(newName)) return;
+  const scene = findCard(TRACK.sceneTitle);
+  const sc = readScene(scene);
+  if (sc.player && lc(old.title) === lc(sc.player)) return;          // the player's own card is never renamed
+  const twin = storyCards.find(c => c !== old && isCharCard(c) && lc(c.title) === lc(newName));
+  if (twin) mergeCharCards(old, twin);
+  const oldTitle = old.title;
+  old.entry = old.entry.replace(new RegExp("^" + escRe(oldTitle) + "\\."), newName + ".");
+  old.title = newName;
+  addKey(old, newName); addKey(old, oldTitle);              // the old name still triggers the card
+  (T().made || []).forEach(m => { if (m.n === lc(oldTitle)) m.n = lc(newName); });
+  if (scene && sc.party.some(p => lc(p) === lc(oldTitle))) {
+    sc.party = sc.party.map(p => lc(p) === lc(oldTitle) ? newName : p);
+    writeScene(scene, sc);
+  }
+  storyCards.forEach(c => {
+    if (c === old || !isCharCard(c)) return;
+    const s = readStatus(c.entry);
+    if (s.rel && s.rel.includes(oldTitle)) { s.rel = s.rel.split(oldTitle).join(newName); writeStatus(c, s); }
+  });
+}
+// two memories of the same moment, worded differently
+function sameMemory(a, b) {
+  const words = t => new Set(lc(t).replace(/[^a-z ]+/g, " ").split(/\s+/).filter(w => w.length > 3));
+  const A = words(a), B = words(b);
+  const small = Math.min(A.size, B.size);
+  if (!small) return lc(a).trim() === lc(b).trim();
+  let both = 0; A.forEach(w => { if (B.has(w)) both++; });
+  return small >= 2 && both / small >= 0.6;
+}
+// "Moonblade Daggers" inside "Twin mythril moonblade daggers": the same item
+function sameItemInside(a, b) {
+  const x = baseItem(a), y = baseItem(b);
+  if (!x || !y || x === y) return false;
+  const [s, l] = x.length < y.length ? [x, y] : [y, x];
+  return s.split(/\s+/).length >= 2 && (" " + l + " ").includes(" " + s + " ");
+}
+// "The Sunspire courtyard" is part of The Sunspire: no card of its own
+const SUBPLACE = /\s+(courtyard|courtyards|hall|great hall|gate|gates|gatehouse|throne room|tower|towers|garden|gardens|kitchen|kitchens|cellar|cellars|dungeon|dungeons|chapel|library|stables?|yard|square|entrance|balcony|bedroom|chamber|chambers|corridor|hallway|roof|rooftop|walls|ramparts|crypt|vault|parlou?r|dining room|study|attic|basement|grounds|steps|lobby|foyer|wing)$/i;
+// "Thornwick Castle courtyard" -> "Thornwick Castle" ("" when it is not part of a bigger place)
+function subPlaceBase(place) {
+  const p = (place || "").trim();
+  const base = p.includes(",") ? p.split(",")[0].trim() : p.replace(SUBPLACE, "").trim();
+  return base && lc(base) !== lc(p) ? base : "";
+}
+function parentPlaceCard(place) {
+  const base = subPlaceBase(place);
+  return base ? findCard(base, TRACK.placeType) : null;
+}
+// a part of a place gets no card of its own: the bigger place gets one (made if needed)
+function placeCardForPart(place) {
+  const base = subPlaceBase(place);
+  if (!base || isUntracked(base)) return null;
+  const pc = findCard(base, TRACK.placeType);
+  if (pc) return pc;
+  if (!T().typing && (!properName(base) || looksLikeItem(base))) return null;
+  return getOrCreateCard(base, TRACK.placeType, base + ".");
+}
+// "Thadus" for "Thaddeus": the AI misspelled a name
+function typoTwin(a, b) {
+  const x = lc(a).replace(/[^a-z]/g, ""), y = lc(b).replace(/[^a-z]/g, "");
+  if (!x || !y || x === y || x[0] !== y[0] || Math.min(x.length, y.length) < 5) return false;
+  const allow = Math.max(x.length, y.length) >= 7 ? 2 : 1;
+  if (Math.abs(x.length - y.length) > allow) return false;
+  let prev = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= y.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[y.length] <= allow;
+}
+
+function setCharField(name, key, op, value) {
+  const f = TRACK.fields.find(x => x.key === key);
+  if (!f || !name) return;
+  // a name that is only mentioned somewhere gets no card; one that joins, is described,
+  // or has outfit/gear/mood/injury/relationship news does
+  const pl = lc(readScene(findCard(TRACK.sceneTitle)).player || "");
+  const make = key !== "loc" || T().typing || lc(name) === pl || (T().joinedNow || []).includes(lc(name));
+  const card = trackedCharCard(name, make);
+  if (!card) return;
+  if (key === "loc") {
+    const here = readScene(findCard(TRACK.sceneTitle)).loc;
+    if (here && samePlace(value, here)) value = here;
+    noteVisit(card.title, value);
+  }
+  const s = readStatus(card.entry);
+  if (key === "outfit") {
+    const so = splitOutfit(value);
+    if (so.gear.length) {
+      s.gear = updateList(s.gear, "+", so.gear.join(", "));
+      if (so.outfit) value = so.outfit; else { writeStatus(card, s); return; }
+    }
+  }
+  if (key === "loc") {
+    const pc = findCard(value, TRACK.placeType);       // use the place card's own name
+    if (pc) value = pc.title;
+  }
+  if (f.kind === "text")      s[key] = value;
+  else if (f.kind === "list") {
+    s[key] = updateList(s[key], op, value);
+    if (key === "gear" && op !== "-") gearOwner(card.title, value);
+  }
+  else if (f.kind === "map")  s[key] = updateMap(s[key], op, value, readScene(findCard(TRACK.sceneTitle)).player);
+  writeStatus(card, s);
+}
+
+// ---- scene card ----
+
+function sceneCard() {
+  const card = getOrCreateCard(TRACK.sceneTitle, TRACK.sceneType, "");
+  if (card && !/^\[Scene\]/.test(card.entry || "")) writeScene(card, readScene(card));
+  return card;
+}
+
+function readScene(card) {
+  const e = (card && card.entry) || "";
+  const get = label => {
+    const m = e.match(new RegExp("^" + label + ":[ \\t]*(.*)$", "mi"));
+    const v = m ? m[1].trim() : "";
+    return lc(v) === "none" ? "" : v;
+  };
+  let player = get("Player");
+  if (isYou(player)) player = "";
+  return { player, loc: get("Location"), party: splitList(get("Party")).filter(n => !isYou(n)) };
+}
+
+function writeScene(card, sc) {
+  card.keys = TRACK.sceneTitle;
+  card.entry = "[Scene]\n" +
+    "Player: " + (sc.player || "none") + "\n" +
+    "Location: " + (sc.loc || "none") + "\n" +
+    "Party: " + (sc.party.length ? sc.party.join(", ") : "none");
+}
+
+// "Gilded Anchor" and "Gilded Anchor, Saltmere" are the same place: keep the known name
+function samePlace(place, known) {
+  const a = lc(place).replace(/^the\s+/, ""), b = lc(known).replace(/^the\s+/, "");
+  if (!!a && !!b && (a === b || b.startsWith(a + ",") || a.startsWith(b + ","))) return true;
+  // the courtyard of a castle counts as being at the castle
+  const pa = lc(subPlaceBase(place)).replace(/^the\s+/, ""), pb = lc(subPlaceBase(known)).replace(/^the\s+/, "");
+  return !!a && !!b && ((!!pa && pa === b) || (!!pb && pb === a));
+}
+function moveScene(card, sc, place) {
+  if (sc.loc && samePlace(place, sc.loc)) place = sc.loc;
+  const known = findCard(place, TRACK.placeType);
+  if (known) place = known.title;
+  sc.loc = place;
+  // new place -> Location card (only for a real place name: "forest" or "Dagger" get none)
+  if (!known && !isUntracked(place) && (T().typing || (properName(place) && !looksLikeItem(place)))) {
+    if (subPlaceBase(place)) placeCardForPart(place);      // the courtyard stays in Location; the castle gets the card
+    else getOrCreateCard(place, TRACK.placeType, place + ".");
+  }
+  [sc.player, ...sc.party].filter(Boolean).forEach(n => setCharField(n, "loc", "", place));
+  writeScene(card, sc);
+}
+
+function sceneSummary() {
+  const sc = readScene(findCard(TRACK.sceneTitle));     // reading the scene never creates its card
+  return "Current scene: " + (sc.loc || "unknown") +
+    (sc.player ? ". Player: " + sc.player : "") +
+    (sc.party.length ? ". With: " + sc.party.join(", ") : "") + ".";
+}
+
+// ---- player card from Plot Essentials ----
+// Add this block to Plot Essentials (the ${...} placeholders ask each player
+// when they start). Any "Label: value" lines work; these labels fill the status:
+//   PLAYER CHARACTER
+//   Name: ${Your character's name}
+//   Age: ${Your character's age}
+//   Looks: ${What does your character look like?}
+//   Personality: ${Your character's personality}
+//   Outfit: ${What is your character wearing?}
+//   Equipment: ${What is your character carrying?}
+const PLAYER_STATUS = { outfit: "outfit", clothes: "outfit", clothing: "outfit", wearing: "outfit",
+  equipment: "gear", gear: "gear", items: "gear", inventory: "gear", weapons: "gear", carrying: "gear",
+  mood: "mood", injuries: "injury" };
+const PLAYER_NAME = /^(name|first name|character name|player name)$/;
+const PLAYER_TRAITS = /^(personality|traits|temperament|nature)$/;
+
+function readPlayerBlock(text) {
+  // the block is "Label: value" lines right under PLAYER CHARACTER; it ends at the
+  // first other line (e.g. the [Author's note] AI Dungeon puts after Plot Essentials)
+  const m = (text || "").match(/(?:^|\n)[ \t]*player character[ \t]*:?[ \t]*\n((?:[ \t]*[A-Za-z][A-Za-z '\u2019\-]{0,30}:[^\n]*(?:\n|$))+)/i);
+  if (!m) return null;
+  const p = { name: "", desc: [], status: {}, personality: "" };
+  for (const line of m[1].split("\n")) {
+    const l = line.match(/^[ \t]*([A-Za-z][A-Za-z '\u2019\-]{0,30}):[ \t]*(.*)$/);
+    if (!l) continue;
+    const label = l[1].trim(), key = lc(label), value = l[2].trim().replace(/\.$/, "");
+    if (!value || /\$\{/.test(value) || lc(value) === "none") continue;   // empty or not filled in
+    if (PLAYER_NAME.test(key)) p.name = value;
+    else if (PLAYER_TRAITS.test(key)) p.personality = value;
+    else if (PLAYER_STATUS[key]) p.status[PLAYER_STATUS[key]] = value;
+    else p.desc.push(label + ": " + value);
+  }
+  return p.name && isRealName(p.name) ? p : null;
+}
+
+// runs on the first turns: makes (or fills in) the player's card from the block
+function setupPlayerFromPlotEssentials(text) {
+  if (T().playerFromBlock) return;
+  const p = readPlayerBlock(text);
+  if (!p) return;
+  T().playerFromBlock = p.name;
+  const card = getOrCreateCard(p.name, TRACK.characterType);
+  if (!card) return;
+  if (hasPlaceholderBody(card) && p.desc.length) setBody(card, p.name + ". " + p.desc.join(". "));
+  if (p.personality && !hasPersonality(card)) setPersonality(card, p.personality);
+  const s = readStatus(card.entry);
+  for (const k in p.status) {
+    const f = TRACK.fields.find(x => x.key === k);
+    s[k] = f && f.kind === "list" ? updateList("", "", p.status[k]) : p.status[k];
+  }
+  writeStatus(card, s);
+  const scene = sceneCard();
+  if (scene) {
+    const sc = readScene(scene);
+    sc.player = p.name;
+    writeScene(scene, sc);
+    if (sc.loc) setCharField(p.name, "loc", "", sc.loc);
+  }
+  log("Character Engine: player card made for " + p.name);
+}
+
+/* ============================ WORLD ENGINE ============================ */
+// Location cards get a [World] section:
+//   Condition / Control / Recent known events / Rumors
+// Facts only come from what happens at the place, or news from someone who was
+// there recently. Anything else is kept as a rumor until someone who was there confirms it.
+const WORLD = ["Condition", "Control", "Recent known events", "Rumors"];
+function worldCard(place) {
+  if (!place || isUntracked(place) || isYou(place)) return null;
+  // never turn a person, faction or piece of equipment into a place
+  const n = lc(place).replace(/^the\s+/, "");
+  if (storyCards.some(c => (isCharCard(c) || isCodexCard(c) || isForgeCard(c)) && normKey(c.title) === normKey(place))) return null;
+  const known = findCard(place, TRACK.placeType);
+  if (known) return known;
+  if (subPlaceBase(place)) return placeCardForPart(place);      // news about the courtyard is news about the castle
+  // only a real place name gets a new card: "Dagger|condition|chipped" is about an item, not a place
+  if (!T().typing && (!properName(place) || looksLikeItem(place))) return null;
+  return getOrCreateCard(place.trim(), TRACK.placeType, place.trim() + ".");
+}
+// "(reported by Kai)" / "(seen by Kai)" / "(from Kai)" at the end of a value
+function splitSource(value) {
+  const m = value.match(/^(.*?)\s*\((reported by|seen by|witnessed by|told by|according to|from)\s+([^)]+)\)\s*$/i);
+  if (!m) return { text: value.trim(), source: "" };
+  // "seen by" = an eyewitness who was there just now; the others are second-hand
+  return { text: m[1].trim(), source: m[3].trim(), seen: /^(seen|witnessed)/i.test(m[2]) };
+}
+// is this news about the place first-hand and fresh?
+function trustedNews(place, source) {
+  const sc = readScene(findCard(TRACK.sceneTitle));
+  if (T().typing) return true;
+  if (!engineOn("character") && !source) return true;   // World Engine alone: no player location to check against                                 // typed by a player: always true
+  if (sc.loc && samePlace(sc.loc, place)) return true;          // it happened where the player is (or a part of it)
+  if (!source) return false;
+  const who = isYou(source) && sc.player ? sc.player : source;
+  if (sc.player && lc(who) === lc(sc.player) && wasThereRecently(who, place)) return true;
+  return wasThereRecently(who, place);
+}
+function updateWorld(place, key, op, value) {
+  const card = worldCard(place);
+  if (!card) return;
+  const sp = splitCard(card.entry);
+  const w = readFields(sp.blocks["[World]"], WORLD);
+  const { text, source, seen } = splitSource(value);
+  const now = currentTurn();
+  // an eyewitness named by the story was there recently (unless untracked / unnamed)
+  if (seen && source && isRealName(source) && !isUntracked(source)) noteVisit(source, card.title);
+  const by = source ? ", " + source : "";
+  if (key === "rumor") {
+    if (op === "-") w.Rumors = dropItem(w.Rumors, text);
+    else w.Rumors = pushItem(w.Rumors, text + (source ? " (from " + source + ")" : ""), TRACK.keepRumors, text);
+  } else if ((key === "condition" && lc(w.Condition) === lc(text)) || (key === "control" && lc(w.Control) === lc(text)) ||
+             ((key === "event" || key === "confirm") && lc(w["Recent known events"]).includes(lc(text).slice(0, 25)))) {
+    // already known: nothing new
+  } else if (!trustedNews(card.title, source)) {
+    // second-hand or old news about a place: only a rumor
+    const claim = key === "control" ? "held by " + text : key === "condition" ? "now " + text : text;
+    w.Rumors = pushItem(w.Rumors, claim + (source ? " (from " + source + ")" : "") + " - unconfirmed", TRACK.keepRumors, claim);
+  } else if (key === "condition") { w.Condition = text; w.Rumors = dropItem(w.Rumors, "now " + text); }
+  else if (key === "control") { w.Control = text; w.Rumors = dropItem(w.Rumors, "held by " + text); }
+  else if (key === "event") {
+    w["Recent known events"] = pushItem(w["Recent known events"], text + " (turn " + now + by + ")", TRACK.keepEvents, text);
+    w.Rumors = dropItem(w.Rumors, text);
+  }
+  else if (key === "confirm") {
+    w.Rumors = dropItem(w.Rumors, text);
+    w["Recent known events"] = pushItem(w["Recent known events"], text + " (confirmed, turn " + now + by + ")", TRACK.keepEvents, text);
+  }
+  sp.blocks["[World]"] = writeFields(WORLD, w);
+  joinCard(card, sp.body, sp.blocks);
+}
+function worldSummary(place) {
+  const c = place && findCard(place, TRACK.placeType);
+  if (!c) return "";
+  const w = readFields(splitCard(c.entry).blocks["[World]"], WORLD);
+  return [w.Condition, w.Control && "held by " + w.Control].filter(Boolean).join(", ");
+}
+
+/* ============================ MIND ENGINE ============================ */
+// Non-player characters get a [Mind] section:
+//   Goal (what they want now) / Thoughts (private, right now) / Memories (important moments)
+// The story AI reads it, so NPCs act on their own goals and remember what happened.
+const MIND = ["Goal", "Thoughts", "Memories"];
+function updateMind(name, key, value) {
+  const sc = readScene(findCard(TRACK.sceneTitle));
+  if (isYou(name) || (sc.player && lc(name) === lc(sc.player))) return;   // the player has no [Mind]
+  const card = trackedCharCard(name, true);
+  if (!card || (sc.player && lc(card.title) === lc(sc.player))) return;
+  const sp = splitCard(card.entry);
+  const m = readFields(sp.blocks["[Mind]"], MIND);
+  if (key === "goal") m.Goal = value;
+  else if (key === "thought") m.Thoughts = value;
+  else if (key === "memory") {
+    const mem = (m.Memories || "").split(/\s*;\s*/).filter(Boolean);
+    if (!mem.some(x => sameMemory(x, value))) m.Memories = pushItem(m.Memories, value, TRACK.keepMemories);
+  }
+  sp.blocks["[Mind]"] = writeFields(MIND, m);
+  if (sp.blocks["[Status]"] === undefined && engineOn("character")) sp.blocks["[Status]"] = TRACK.fields.map(f => f.label + ": none").join("\n");
+  joinCard(card, sp.body, sp.blocks);
+}
+
+/* ============================ CODEX ENGINE ============================ */
+// Named, important things get their own cards: factions, items, creatures, lore.
+// New facts learned about them are added to a [Codex] section ("Known:").
+const CODEX = ["Known"];
+const codexName = n => (n || "").trim().replace(/^the\s+/i, m => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase());
+function findCodexCard(name) {
+  return storyCards.find(c => isCodexCard(c) && lc(c.title) === lc(name)) ||
+         storyCards.find(c => isCodexCard(c) && normKey(c.title) === normKey(name)) ||
+         storyCards.find(c => isCodexCard(c) && splitList(c.keys).some(k => normKey(k) === normKey(name))) ||
+         loreTwin(name);
+}
+// a lore card under a slightly different name, of any type the creator used ("custom", "race"...):
+// "Automaton" = "Automatons", "Hulk" = "Automaton Hulk"
+function loreTwin(name) {
+  const one = s => normKey(s).replace(/(ies)$/, "y").replace(/(es|s)$/, "");
+  const n = one(name);
+  if (n.length < 3) return null;
+  const skip = c => isCharCard(c) || lc(c.type) === lc(TRACK.placeType) || lc(c.type) === lc(TRACK.sceneType) ||
+                    lc(c.title) === lc(TRACK.sceneTitle) || /settings/i.test(c.type || "");
+  const names = c => [c.title, ...splitList(c.keys)].filter(Boolean).map(one);
+  return storyCards.find(c => !skip(c) && names(c).some(t => t === n)) ||
+         (n.length >= 4 ? storyCards.find(c => !skip(c) && names(c).some(t => t.endsWith(" " + n))) : null) || null;
+}
+function updateCodex(rawName, key, value) {
+  const name = codexName(rawName);
+  if (!name || isUntracked(name) || isYou(name)) return;
+  if (!/^(the\s+)?[A-Z0-9]/.test(name)) return;              // only named things ("the Iron Guild", "Moonblade")
+  let card = findCodexCard(name);
+  if (key === "fact") {
+    if (!card) return;
+    const sp = splitCard(card.entry);
+    const k = readFields(sp.blocks["[Codex]"], CODEX);
+    k.Known = pushItem(k.Known, value, TRACK.keepFacts);
+    sp.blocks["[Codex]"] = writeFields(CODEX, k);
+    joinCard(card, sp.body, sp.blocks);
+    return;
+  }
+  if (!card) {
+    // never duplicate a person or place, and only a few new entries per update
+    if (storyCards.some(c => (isCharCard(c) || isForgeCard(c) || lc(c.type) === lc(TRACK.placeType)) && lc(c.title) === lc(name))) return;
+    if (!T().typing && (T().codexNew || 0) >= TRACK.codexPerUpdate) return;
+    T().codexNew = (T().codexNew || 0) + 1;
+    card = getOrCreateCard(name, key, value);
+    if (card) setBody(card, value);
+  } else if (hasPlaceholderBody(card)) setBody(card, value);
+}
+
+/* ============================ FORGE ENGINE ============================ */
+// Special NAMED equipment (weapons, armour, clothing, tools, relics, ships, vehicles)
+// made by the player or the AI gets its own card with a [Forge] section:
+//   Owner / Type / Condition / Where / Abilities / History
+// Ordinary gear ("a sword", "the guard's spear") is ignored. Living things are never equipment.
+const FORGE = ["Owner", "Type", "Condition", "Where", "Abilities", "History"];
+function findForgeCard(name) {
+  const n = normKey(name);
+  return storyCards.find(c => isForgeCard(c) && normKey(c.title) === n) ||
+         storyCards.find(c => isForgeCard(c) && splitList(c.keys).some(k => normKey(k) === n));
+}
+function isSpecialName(name) {
+  if (!/^(the\s+)?[A-Z0-9]/.test(name) || TRACK.plainGear.test(name.trim())) return false;
+  if (TRACK.plainGear.test(baseItem(name))) return false;   // "Worn Dagger" is just a dagger
+  return !/'s\s/i.test(name);                                // "Kai's sword" is just a sword
+}
+function forgeLog(f, text) {
+  f.History = pushItem(f.History, text + " (turn " + currentTurn() + ")", TRACK.keepHistory, text);
+}
+// keep the owners' Equipment lists in step (only when the Character Engine is on)
+function moveGear(item, from, to) {
+  if (!engineOn("character")) return;
+  for (const [who, op] of [[from, "-"], [to, "+"]]) {
+    const c = who && trackedCharCard(who, false);
+    if (!c) continue;
+    const st = readStatus(c.entry);
+    st.gear = updateList(st.gear, op, item);
+    writeStatus(c, st);
+  }
+}
+// a character picked up a special item: it now belongs to them
+function gearOwner(who, items) {
+  if (!engineOn("forge")) return;
+  for (const it of splitList(items)) {
+    const card = findForgeCard(codexName(it));
+    if (!card) continue;
+    const sp = splitCard(card.entry);
+    const f = readFields(sp.blocks["[Forge]"], FORGE);
+    if (lc(f.Owner) === lc(who)) continue;
+    if (f.Owner) {
+      forgeLog(f, "passed from " + f.Owner + " to " + who);
+      const old = trackedCharCard(f.Owner, false);
+      if (old && engineOn("character")) { const st = readStatus(old.entry); st.gear = updateList(st.gear, "-", card.title); writeStatus(old, st); }
+    }
+    f.Owner = who;
+    sp.blocks["[Forge]"] = writeFields(FORGE, f);
+    joinCard(card, sp.body, sp.blocks);
+  }
+}
+function updateForge(rawName, key, op, value) {
+  const name = codexName(rawName);
+  if (!name || isUntracked(name) || isYou(name)) return;
+  let card = findForgeCard(name);
+  if (!card) {
+    if (key !== "item" && key !== "equipment") return;       // a card is only made by an item tag
+    if (!T().typing && !isSpecialName(name)) return;          // only special, named equipment
+    if (storyCards.some(c => (isCharCard(c) || isCodexCard(c) || lc(c.type) === lc(TRACK.placeType)) && lc(c.title) === lc(name))) return;
+    if (!T().typing && (T().forgeNew || 0) >= TRACK.forgePerUpdate) return;
+    T().forgeNew = (T().forgeNew || 0) + 1;
+    card = getOrCreateCard(name, TRACK.forgeType, value);
+    if (!card) return;
+    setBody(card, value);
+  }
+  const sp = splitCard(card.entry);
+  const f = readFields(sp.blocks["[Forge]"], FORGE);
+  const pl = readScene(findCard(TRACK.sceneTitle)).player;
+  if (key === "item" || key === "equipment" || key === "desc" || key === "description") {
+    if (hasPlaceholderBody(card)) setBody(card, value);
+    sp.body = splitCard(card.entry).body;
+  } else if (key === "owner") {
+    const who = isYou(value) && pl ? pl : value;
+    if (isYou(who)) { /* player not named yet: wait */ }
+    else if (lc(who) !== lc(f.Owner)) {
+      if (/^(none|nobody|no one|lost|destroyed)$/i.test(who)) { moveGear(card.title, f.Owner, ""); f.Owner = ""; }
+      else {
+        moveGear(card.title, f.Owner, who);
+        if (f.Owner) forgeLog(f, "passed from " + f.Owner + " to " + who);
+        f.Owner = who;
+      }
+    }
+  } else if (key === "type") f.Type = value;
+  else if (key === "condition") {
+    if (lc(value) !== lc(f.Condition)) { if (f.Condition) forgeLog(f, "became " + value); f.Condition = value; }
+  } else if (key === "where" || key === "loc") f.Where = value;
+  else if (key === "ability") f.Abilities = op === "-" ? dropItem(f.Abilities, value) : pushItem(f.Abilities, value, TRACK.keepAbilities);
+  else if (key === "history" || key === "fact") forgeLog(f, value);
+  sp.blocks["[Forge]"] = writeFields(FORGE, f);
+  joinCard(card, sp.body, sp.blocks);
+}
+// does this name belong to an equipment card? (then condition, desc etc. go to the Forge Engine)
+const forgeTarget = name => engineOn("forge") && !!findForgeCard(codexName(name));
+
+const engineOn = k => !T().engines || T().engines[k] !== false;
+
+// ---- main update ----
+
+function parseField(field) {
+  const m = lc(field).match(/^(.*?)\s*([+-]?)$/);
+  let key = m[1].trim();
+  return { key: ALIASES[key] || key, op: m[2] };
+}
+
+function applyUpdate(rawName, field, value) {
+  // the AI sometimes adds a group word in front: FORGE|Moonblade|type|weapon,
+  // Scene|place|Saltmere|A harbour city, FORGE|Moonblade|Twin silver daggers
+  const grp = /^(scene|world|places?|codex|lore|forge|special equipment|equipment|mind|minds|status|character)$/i;
+  if (rawName && grp.test(rawName.trim())) {
+    const vp = (value || "").split(/\s*\|\s*/);
+    const known = k => KNOWN_FIELDS.includes(parseField(k).key);
+    if (vp.length >= 2 && known(field) && !known(vp[0])) { rawName = vp[0]; value = vp.slice(1).join(" | "); }
+    else if (vp.length >= 2 && known(vp[0])) { rawName = field; field = vp[0]; value = vp.slice(1).join(" | "); }
+    else if (vp.length === 1 && !known(field) && /^(forge|special equipment|equipment|codex|lore)$/i.test(rawName.trim())) {
+      const kind = /codex|lore/i.test(rawName) ? "lore" : "item";
+      rawName = field; field = kind;
+    }
+  }
+  // still only a section word and no name ("MIND|goal|..."): skip it, never guess who was meant
+  if (rawName && grp.test(rawName.trim()) && !/^character$/i.test(rawName.trim()) && !SCENE_NAMES.includes(lc(rawName.trim()))) return;
+  value = (value || "").trim().replace(/["”.]+$/, "").trim();
+  if (!rawName || !value) return;
+  // "none" / "unknown" carry no news (except an owner of none: the item was lost)
+  if (/^(none|unknown|n\/a|nothing|-)$/i.test(value) && !/^owners?$/i.test((field || "").trim())) return;
+  // The AI sometimes copies the placeholder (PLACE, ITEM, NAME) instead of the name:
+  //   PLACE|place|Saltmere: A harbour city   -> Saltmere|place|A harbour city
+  //   ITEM|item|Moonblade Daggers            -> Moonblade Daggers|item|Moonblade Daggers
+  //   ITEM|type|weapon                       -> the last item named in this update
+  const ph = rawName.trim().match(/^(name|place|item|location|character)$/i);
+  if (ph) {
+    const kind = /^(place|location)$/i.test(ph[1]) ? "place" : /^item$/i.test(ph[1]) ? "item" : "name";
+    const f0 = parseField(field).key;
+    const pm = value.match(/^([^:]{1,50}):\s*(.+)$/);
+    const nameLike = v => v.length <= 50 && /^(the\s+)?[A-Z0-9]/.test(v) && v.split(/\s+/).length <= 5 && !/[.!?]$/.test(v);
+    if (pm) { rawName = pm[1].trim(); value = pm[2].trim(); }
+    else if (["item", "equipment", "place", "faction", "creature", "lore"].includes(f0) && nameLike(value)) rawName = value;
+    else rawName = (T().lastRef || {})[kind] || "";
+    if (!rawName) return;
+  }
+  if (/\b(NAME|PLACE|ITEM|CLOTHES|INJURY|MOOD|FEELING|TRAITS|NEW PERSONALITY|EVENT|STATE|KIND|WHAT IT CAN DO|WHO|WHAT HAPPENED|CLAIM|RUMOR|GOAL|THOUGHT|MEMORY|FACT|SHORT DESCRIPTION|DESCRIPTION)\b/.test(rawName + " " + value)) return;
+  const { key, op } = parseField(field);
+  let engine = FIELD_ENGINE[key] || "character";
+  if (FORGE_FIELDS.includes(key) && forgeTarget(rawName)) engine = "forge";   // e.g. Moonblade|condition|cracked
+  if (!SCENE_NAMES.includes(lc(rawName))) {
+    const ref = (T().lastRef = T().lastRef || {});
+    if (engine === "forge") ref.item = rawName.trim();
+    else if (engine === "world" || key === "place") ref.place = rawName.trim();
+    else if (engine === "mind" || engine === "character") ref.name = rawName.trim();
+  }
+  // with the Character Engine off, the Mind Engine still gives the people it tracks a description
+  const mindDesc = engine === "character" && !engineOn("character") && engineOn("mind") && ["desc", "description", "personality"].includes(key);
+  if (key === "place" ? !(engineOn("character") || engineOn("world")) : !(engineOn(engine) || mindDesc)) return;
+  if (engine === "world") { for (const n of splitNames(rawName)) updateWorld(n, key, op, value); return; }
+  if (engine === "mind")  { for (const n of splitNames(rawName)) updateMind(n, key, value); return; }
+  if (engine === "codex") { updateCodex(rawName, key, value); return; }
+  if (engine === "forge") { updateForge(rawName, key, op, value); return; }
+
+  // PLACE|place|DESCRIPTION : create a Location card, or fill in a blank one
+  if (key === "place") {
+    if (isUntracked(rawName)) return;
+    // same place under another name, or the same description: update that card, never a twin
+    if (!findCard(rawName.trim(), TRACK.placeType) && subPlaceBase(rawName.trim())) { placeCardForPart(rawName.trim()); return; }
+    let card = placeCardFor(rawName.trim(), value);
+    if (!card) {
+      if (!T().typing && (!properName(rawName) || looksLikeItem(rawName))) return;
+      card = getOrCreateCard(rawName.trim(), TRACK.placeType, value);
+    }
+    if (card && (hasPlaceholderBody(card) || cardBody(card) === value)) setBody(card, value);
+    return;
+  }
+  // OLD NAME|name|NEW NAME : a character on a card is given a real name (Moon Spirit|name|Eithne)
+  if (key === "name" || key === "rename") { renameCharacter(rawName.trim(), value); return; }
+  // NAME|desc|DESCRIPTION : describe a new character (never overwrites a written description)
+  if (key === "desc" || key === "description") {
+    const was = findCard(rawName.trim(), TRACK.characterType);
+    if (isRealName(rawName) && (!was || hasPlaceholderBody(was))) {
+      const old = formerCardIn(value, rawName.trim());      // "..., the Moon Spirit" -> that card is this character
+      if (old) renameCharacter(old.title, rawName.trim());
+    }
+    const card = trackedCharCard(rawName.trim(), true);
+    if (card && hasPlaceholderBody(card)) { setBody(card, value); if (isCharCard(card) && engineOn("character")) writeStatus(card, readStatus(card.entry)); }
+    return;
+  }
+  // NAME|personality|TRAITS : fill in a missing personality (typed by a player: always set)
+  // NAME|grow|NEW PERSONALITY because EVENT : a major event changed who they are (rare)
+  if (key === "personality" || key === "grow" || key === "growth") {
+    for (const name of splitNames(rawName)) {
+      const pl = readScene(findCard(TRACK.sceneTitle)).player;
+      const card = trackedCharCard(isYou(name) && pl ? pl : name, true);
+      if (!card) continue;
+      if (key === "personality") { if (T().typing || !hasPersonality(card)) setPersonality(card, value); }
+      else if (!hasPersonality(card)) setPersonality(card, value.replace(/\s+(?:because|after|since)\s+.*$/i, ""));
+      else if (T().typing) { T().grown = T().grown || {}; delete T().grown[lc(card.title)]; growPersonality(card, value); }
+      else growPersonality(card, value);
+      if (isCharCard(card) && engineOn("character")) writeStatus(card, readStatus(card.entry));
+    }
+    return;
+  }
+
+  for (const name of splitNames(rawName)) {
+    const scene = sceneCard();
+    if (!scene) { setCharField(name, key, op, value); continue; }
+    const sc = readScene(scene);
+    const isScene = SCENE_NAMES.includes(lc(name));
+    if (isScene && !engineOn("character")) continue;     // the scene and party belong to the Character Engine
+    const isPlayer = sc.player && lc(sc.player) === lc(name);
+
+    // Player / scene moving -> whole party moves
+    if ((isScene || isPlayer) && key === "loc") { moveScene(scene, sc, value); continue; }
+
+    if (isScene) {
+      if (key === "player") {
+        if (!isRealName(value)) continue;          // "You" is not a name
+        sc.player = value; writeScene(scene, sc);
+        if (sc.loc) setCharField(value, "loc", "", sc.loc);
+      } else if (key === "join" || (key === "party" && op === "+")) {
+        splitNames(value).filter(n => trackedCharCard(n, false) || (isRealName(n) && !isUntracked(n))).forEach(n => {
+          if (sc.player && lc(n) === lc(sc.player)) return;
+          if (!sc.party.some(p => lc(p) === lc(n))) sc.party.push(n);
+          (T().joinedNow = T().joinedNow || []).push(lc(n));
+          if (sc.loc) setCharField(n, "loc", "", sc.loc);
+        });
+        writeScene(scene, sc);
+      } else if (key === "leave" || (key === "party" && op === "-")) {
+        // joined and left in the same update? the AI is just listing fields: ignore the leave
+        const out = splitNames(value).map(lc).filter(n => !(T().joinedNow || []).includes(n));
+        sc.party = sc.party.filter(p => !out.includes(lc(p)));
+        writeScene(scene, sc);
+      } else if (key === "party") {
+        sc.party = splitNames(value).filter(n => trackedCharCard(n, false) || (isRealName(n) && !isUntracked(n)));
+        if (sc.loc) sc.party.forEach(n => setCharField(n, "loc", "", sc.loc));
+        writeScene(scene, sc);
+      } else if (sc.player) {
+        setCharField(sc.player, key, op, value);   // e.g. [[You|outfit|...]]
+      }
+      continue;
+    }
+
+    setCharField(name, key, op, value);
+  }
+}
+
+// Adds a blank [Status] block to any character card that lacks one,
+// e.g. cards you create yourself. Also makes sure the scene card exists.
+// a card the tracker made was deleted by the player: stop tracking that name
+function noticeDeletedCards() {
+  T().made = (T().made || []).filter(m => {
+    if (findCard(m.n, m.t)) return true;
+    if (!untrackedList().includes(m.n)) untrackedList().push(m.n);
+    return false;
+  });
+}
+
+// Merges twin cards the tracker made for one thing under two spellings
+// ("Rusty Blade" / "The Rusty Blade", "Worn Dagger" / "Chipped Dagger" for one owner,
+// two places with the same description), and removes place cards it wrongly made
+// for items ("Dagger", "Adventurer's License"). Only touches cards the tracker made.
+function tidyCards() {
+  if (typeof removeStoryCard !== "function") return;
+  const made = (T().made = T().made || []);
+  const mine = c => made.some(m => m.n === lc(c.title));
+  const forget = c => { T().made = (T().made || []).filter(m => m.n !== lc(c.title)); };
+  const remove = c => { const i = storyCards.indexOf(c); if (i >= 0) { forget(c); removeStoryCard(i); } };
+  const place = c => lc(c.type) === lc(TRACK.placeType);
+  // 1) place cards made for items
+  for (const c of storyCards.slice()) {
+    if (!place(c) || !mine(c) || !hasPlaceholderBody(c)) continue;
+    if (!properName(c.title) || TRACK.plainGear.test(c.title.trim()) || /['\u2019]s\s/i.test(c.title) || carriedBySomeone(c.title)) remove(c);
+  }
+  // equipment cards for ordinary gear ("Worn Dagger" is just a dagger)
+  for (const c of storyCards.slice()) if (isForgeCard(c) && mine(c) && !isSpecialName(c.title)) remove(c);
+  // 2) twins
+  const twin = (a, b) => {
+    if (lc(a.type) !== lc(b.type) && !(isCharCard(a) && isCharCard(b))) return false;
+    if (normKey(a.title) === normKey(b.title)) return true;
+    if (place(a) && !hasPlaceholderBody(a) && !hasPlaceholderBody(b) && similarText(cardBody(a), cardBody(b))) return true;
+    if (isForgeCard(a) && baseItem(a.title) === baseItem(b.title)) {
+      const own = c => lc(readFields(splitCard(c.entry).blocks["[Forge]"], FORGE).Owner);
+      return own(a) === own(b);
+    }
+    return false;
+  };
+  const list = storyCards.filter(c => isTrackerCard(c) && !isCharCard(c));
+  for (let i = 0; i < list.length; i++) {
+    const keep = list[i];
+    if (!storyCards.includes(keep)) continue;
+    for (let j = i + 1; j < list.length; j++) {
+      const dup = list[j];
+      if (!storyCards.includes(dup) || !mine(dup) || !twin(keep, dup)) continue;
+      addKey(keep, dup.title);
+      splitList(dup.keys).forEach(k => addKey(keep, k));
+      if (hasPlaceholderBody(keep) && !hasPlaceholderBody(dup)) setBody(keep, cardBody(dup));
+      const sc = findCard(TRACK.sceneTitle);
+      if (sc) { const s2 = readScene(sc); if (normKey(s2.loc) === normKey(dup.title)) { s2.loc = keep.title; writeScene(sc, s2); } }
+      remove(dup);
+      log("Genesis Engine: merged \"" + dup.title + "\" into \"" + keep.title + "\"");
+    }
+  }
+}
+
+function ensureStatusBlocks() {
+  sceneCard();
+  noticeDeletedCards();
+  for (const card of storyCards) {
+    if (!isCharCard(card)) continue;
+    if ((card.entry || "").includes(TRACK.header)) continue;
+    if (!lc(card.title) || isYou(card.title) || isUntracked(card.title)) continue;
+    writeStatus(card, readStatus(""));
+  }
+}
+
+// /untrack Name : stop tracking someone (their [Status] block is removed)
+function untrack(name) {
+  if (!name) return;
+  if (!untrackedList().includes(lc(name))) untrackedList().push(lc(name));
+  const card = findCard(name, TRACK.characterType) || findCard(name, TRACK.placeType) || findCodexCard(name) || findForgeCard(name);
+  if (card) card.entry = splitCard(card.entry).body;   // remove its engine sections, keep the description
+  const scene = findCard(TRACK.sceneTitle);
+  if (scene) {
+    const sc = readScene(scene);
+    sc.party = sc.party.filter(p => !isUntracked(p));
+    writeScene(scene, sc);
+  }
+}
+// /retrack Name : track them again
+function retrack(name) {
+  T().untracked = untrackedList().filter(u => !(u === lc(name) || u === firstWord(name) || firstWord(u) === lc(name)));
+}
+
+/* ======================= GENESIS ENGINE SWITCHES ======================= */
+// One "Genesis Engine" story card turns each engine on or off:
+//   Character Engine: on / World Engine: on / Mind Engine: on / Codex Engine: on
+// Each new engine adds its own line to ENGINES below.
+const SWITCH = { title: "Genesis Engine", type: "settings", keys: "\u2699script-switches\u2699" };
+const ENGINES_ALL = [
+  { key: "character", label: "Character Engine", oldLabel: "Auto Tracker", on: true,
+    about: "Keeps each character's location, outfit, equipment, injuries, mood, relationships and personality up to date, and tracks where you are and who's with you." },
+  { key: "world",     label: "World Engine",     on: true,
+    about: "Tracks each place's condition, who controls it, recent events and rumors. Only first-hand or fresh news changes the facts." },
+  { key: "mind",      label: "Mind Engine",      on: true,
+    about: "Gives other characters their own goals, private thoughts and memories, so they act for themselves." },
+  { key: "codex",     label: "Codex Engine",     on: true,
+    about: "Makes story cards for named factions, creatures and lore, and records new facts about them." },
+  { key: "forge",     label: "Forge Engine",     on: true,
+    about: "Gives special named equipment, weapons, clothing, ships and vehicles their own cards with owner, condition, abilities and history." },
+];
+// STANDALONE: this script is Genesis Core plus one engine only ("" = every engine)
+const STANDALONE = "world";
+const ENGINES = ENGINES_ALL.filter(g => !STANDALONE || g.key === STANDALONE);
+
+function readOnOff(entry, label, fallback) {
+  const m = (entry || "").match(new RegExp("^\\s*>?\\s*" + label + "\\s*:\\s*(\\w+)", "mi"));
+  if (!m) return fallback;
+  return /^(on|true|yes|1|enabled?)$/i.test(m[1]);
+}
+function switchCard() {
+  const isMine = c => c.keys === SWITCH.keys ||
+    (lc(c.title) === lc(SWITCH.title) && lc(c.type) === SWITCH.type);
+  let card = storyCards.find(isMine);
+  // tidy up: keep only one switch card
+  if (card && typeof removeStoryCard === "function") {
+    for (let i = storyCards.length - 1; i >= 0; i--) {
+      if (storyCards[i] !== card && isMine(storyCards[i])) removeStoryCard(i);
+    }
+  }
+  if (!card) {
+    addStoryCard(SWITCH.keys, "", SWITCH.type);
+    card = storyCards.find(c => c.keys === SWITCH.keys);
+    if (!card) return null;
+    card.entry = "";
+  }
+  if (card.title !== SWITCH.title) card.title = SWITCH.title;
+  if (card.type !== SWITCH.type) card.type = SWITCH.type;
+  return card;
+}
+function writeSwitchCard(card, S) {
+  let e = "Genesis Engine\nTurn the engine on or off below, then keep playing.";
+  for (const g of ENGINES) e += "\n\n" + g.label + ": " + (S[g.key] ? "on" : "off") + "\n" + g.about;
+  if (card.entry !== e) card.entry = e;
+  card.keys = SWITCH.keys;   // never triggers in the story
+}
+
+function ScriptSwitches() {
+  try {
+    const card = switchCard();
+    if (!card) return;
+    const S = {};
+    for (const g of ENGINES) {
+      const old = g.oldLabel ? readOnOff(card.entry, g.oldLabel, g.on) : g.on;   // older cards
+      S[g.key] = readOnOff(card.entry, g.label, old);
+    }
+    for (const g of ENGINES_ALL) if (!(g.key in S)) S[g.key] = false;   // engines not in this script stay off
+    T().engines = S;
+    T().trackerOn = ENGINES.some(g => S[g.key]);   // updates run while any engine is on
+    writeSwitchCard(card, S);
+  } catch (e) {
+    log("Genesis Engine switches error: " + e);
+  }
+}
+const trackerOff = () => T().trackerOn === false;
+
+
+/* ===================== GENESIS CORE: AUTO MANAGER ===================== */
+// Part of Genesis Engine itself: always on, no switch. It looks after whichever engines
+// are on. It runs on every turn that is NOT an engine update (plain code, it never uses
+// an AI turn), so it never clashes with the engines:
+//   quick check, every turn: junk cards, duplicate list entries, the party list
+//   full check, halfway between updates (or /check): also retries a failed update,
+//   adds missing sections for engines switched on mid-story, flags oversized cards,
+//   and writes what it fixed to the "Genesis Log" card.
+const GLOG = { title: "Genesis Log", type: "settings", keys: "\u2699genesis-log\u2699", lines: 10, bigCard: 1600 };
+function genesisLog(line) {
+  const L = (T().glog = T().glog || []);
+  L.push("Turn " + currentTurn() + ": " + line);
+  while (L.length > GLOG.lines) L.shift();
+  T().glogDirty = true;
+}
+function writeLogCard() {
+  if (!T().glogDirty) return;
+  let card = storyCards.find(c => c.keys === GLOG.keys);
+  if (!card) {
+    addStoryCard(GLOG.keys, "", GLOG.type);
+    card = storyCards.find(c => c.keys === GLOG.keys);
+    if (!card) return;
+  }
+  card.title = GLOG.title; card.type = GLOG.type; card.keys = GLOG.keys;   // never triggers in the story
+  card.entry = "Genesis Engine keeps the engines in check. Latest fixes:\n" + (T().glog || []).join("\n");
+  T().glogDirty = false;
+}
+const madeByEngine = c => (T().made || []).some(m => m.n === lc(c.title));
+function dropCard(c, why) {
+  T().made = (T().made || []).filter(m => m.n !== lc(c.title));
+  const i = storyCards.indexOf(c);
+  if (i >= 0) { removeStoryCard(i); genesisLog("removed \"" + c.title + "\" (" + why + ")"); }
+}
+function isFullCheckTurn() {
+  if (T().fullCheckNow) return true;
+  const last = T().lastCheckTurn || 0;
+  if (!last) return false;
+  const half = Math.max(1, Math.floor(TRACK.every / 2));
+  return currentTurn() - last >= half && (T().lastFullCheck || 0) <= last;
+}
+function autoManager() {
+  if (typeof removeStoryCard !== "function") return;
+  const full = isFullCheckTurn();
+  const asked = !!T().fullCheckNow;
+  T().fullCheckNow = false;
+  const scene = findCard(TRACK.sceneTitle);
+  const sc = readScene(scene);
+  const pl = lc(sc.player || "");
+
+  // 1) junk character cards the engines made: "Mind", "No new joiners", "Nobody"...
+  for (const c of storyCards.slice()) {
+    if (!isCharCard(c) || !madeByEngine(c) || lc(c.title) === pl) continue;
+    if (!isRealName(c.title)) dropCard(c, "not a character");
+  }
+  // 2) twins and misplaced cards (same rules as after an update)
+  const before = storyCards.length;
+  tidyCards();
+  if (storyCards.length < before) genesisLog("merged or removed " + (before - storyCards.length) + " duplicate card(s)");
+
+  // 2b) a misspelled twin ("Thadus" for "Thaddeus"): an empty card the engines made joins the real one
+  const chars = storyCards.filter(c => isCharCard(c) && !isUntracked(c.title));
+  for (const c of chars) {
+    if (!storyCards.includes(c) || !madeByEngine(c) || lc(c.title) === pl) continue;
+    const s = readStatus(c.entry);
+    if (TRACK.fields.some(f => s[f.key])) continue;                 // has news of its own: a real person
+    const twin = chars.find(o => o !== c && storyCards.includes(o) && typoTwin(o.title, c.title));
+    if (twin) { const t = c.title; mergeCharCards(twin, c); genesisLog("merged \"" + t + "\" into \"" + twin.title + "\" (misspelled name)"); }
+  }
+  // 3) repeated entries inside character cards
+  for (const c of storyCards) {
+    if (!isCharCard(c) || isUntracked(c.title)) continue;
+    if (engineOn("character") && splitCard(c.entry).blocks["[Status]"] !== undefined) {
+      const s = readStatus(c.entry);
+      let changed = false;
+      for (const f of TRACK.fields) {
+        if (f.kind !== "list" || !s[f.key]) continue;
+        const tidy = updateList(s[f.key], "", s[f.key]);
+        if (tidy !== s[f.key]) { s[f.key] = tidy; changed = true; }
+      }
+      if (changed) { writeStatus(c, s); genesisLog("removed repeated items on " + c.title); }
+    }
+    if (engineOn("mind")) {
+      const sp = splitCard(c.entry);
+      if (sp.blocks["[Mind]"] !== undefined) {
+        const m = readFields(sp.blocks["[Mind]"], MIND);
+        const mem = (m.Memories || "").split(/\s*;\s*/).filter(Boolean);
+        const keep = [];
+        mem.forEach(x => { if (!keep.some(y => sameMemory(y, x))) keep.push(x); });
+        if (keep.length < mem.length) {
+          m.Memories = keep.join("; ");
+          sp.blocks["[Mind]"] = writeFields(MIND, m);
+          joinCard(c, sp.body, sp.blocks);
+          genesisLog("removed repeated memories on " + c.title);
+        }
+      }
+    }
+  }
+  // 4) party list: only real, tracked people, once each, never the player
+  if (engineOn("character") && scene && sc.party.length) {
+    const party = [];
+    sc.party.forEach(p => {
+      if (!isRealName(p) || isUntracked(p) || lc(p) === pl || party.some(q => lc(q) === lc(p))) return;
+      party.push(p);
+    });
+    if (party.length !== sc.party.length) {
+      genesisLog("cleaned the party list");
+      sc.party = party; writeScene(scene, sc);
+    }
+  }
+
+  if (full) {
+    T().lastFullCheck = currentTurn();
+    // 5) an update that came back empty twice: one more try on the next Continue
+    const last = T().lastCheckTurn || 0;
+    if (last && (T().lastGoodUpdate || 0) < last && !T().retryCheck && !T().pendingCheck && !T().forceCheck && T().caughtUp !== last) {
+      T().retryCheck = true; T().retries = 1; T().caughtUp = last;
+      genesisLog("the last update failed; trying again on the next Continue");
+    }
+    // 6) Mind Engine switched on mid-story: party members get their [Mind] section
+    if (engineOn("mind")) {
+      for (const n of sc.party) {
+        const c = findCard(n, TRACK.characterType);
+        if (!c || lc(c.title) === pl) continue;
+        const sp = splitCard(c.entry);
+        if (sp.blocks["[Mind]"] === undefined) {
+          sp.blocks["[Mind]"] = writeFields(MIND, {});
+          joinCard(c, sp.body, sp.blocks);
+          genesisLog("added a [Mind] section to " + c.title);
+        }
+      }
+    }
+    // 7) oversized cards crowd the AI's memory: flag each one once
+    const flagged = (T().bigFlagged = T().bigFlagged || []);
+    for (const c of storyCards) {
+      if (c.keys === GLOG.keys || /settings/i.test(c.type || "") || !(madeByEngine(c) || isCharCard(c))) continue;
+      if ((c.entry || "").length > GLOG.bigCard && !flagged.includes(lc(c.title))) {
+        flagged.push(lc(c.title));
+        genesisLog(c.title + "'s card is very long (" + c.entry.length + " characters); consider trimming it");
+      }
+    }
+    if (asked && !T().glogDirty) genesisLog("full check done, nothing needed fixing");
+  }
+  writeLogCard();
+}
+
+/* ===================== TRACKER HOOK FUNCTIONS ===================== */
+
+// Type in STORY mode:
+//   /update                              update the tracker now (uses one turn, shows nothing)
+//   /track Scene | loc | Riverside Inn
+//   /track Scene | join | Kai, Mara
+//   /track Mara | gear+ | rope
+//   /untrack Mara   stop tracking someone   /retrack Mara   track them again
+function TrackerInput(text) {
+  try {
+    ScriptSwitches();
+    T().typedThisTurn = true;
+    if (trackerOff()) return { text };
+    noticeDeletedCards();
+    const original = text;
+    let found = false;
+    if (/\/update\b/i.test(text)) {
+      T().forceCheck = true; found = true;
+      text = text.replace(/\/update\b/gi, "");
+    }
+    // /check : Genesis Engine checks every active engine right now (no AI turn needed)
+    if (/\/check\b/i.test(text)) {
+      T().fullCheckNow = true; found = true;
+      text = text.replace(/\/check\b/gi, "");
+      autoManager();
+    }
+    // each command ends at the next command or the end of the line, so several fit on one line
+    const END = "(?=\\s*\\/(?:track|untrack|retrack|update|check)\\b|\\n|$)";
+    text = text.replace(new RegExp("\\/untrack\\s+([^\\n]+?)" + END, "gi"), (_, n) => { found = true; untrack(n.trim()); return ""; });
+    text = text.replace(new RegExp("\\/retrack\\s+([^\\n]+?)" + END, "gi"), (_, n) => { found = true; retrack(n.trim()); return ""; });
+    T().joinedNow = [];
+    T().typing = true;
+    text = text.replace(new RegExp("\\/track\\s+([^|\\n]+)\\|([^|\\n]+)\\|([^\\n]+?)" + END, "gi"),
+      (_, n, f, v) => { found = true; applyUpdate(n, f, v); return ""; });
+    T().typing = false;
+    if (!found) return { text: original };          // normal input: never touch it
+    // Only commands were typed (Do / Say / Story mode). AI Dungeon rejects empty
+    // input and "stop", so send an invisible character instead: the AI simply
+    // continues the story, and a forced /update check happens on this same turn.
+    if (/^\s*(>\s*you(\s+say)?)?[\s"“”.,]*$/i.test(text)) return { text: "\u200B" };
+    return { text };
+  } catch (e) {
+    log("Tracker input error: " + e);
+    return { text };
+  }
+}
+
+
+// which side engines matter most for the recent story? Named cards mentioned score
+// high, hint words score a little, and every update an engine waits adds to its score.
+const ENGINE_HINTS = {
+  world: /\b(raid|raided|burn|burned|burnt|siege|attack|attacked|captured|destroyed|rebuilt|rebuilding|ruins?|rumou?rs?|news|heard|plague|flood|war)\b/g,
+  codex: /\b(guild|order|clan|syndicate|empire|kingdom|legend|prophecy|cult|tribe|faction|dragon|beast|creature|ancient|god|goddess)\b/g,
+  forge: /\b(blade|sword|cutlass|rapier|sabre|saber|katana|dagger|daggers|axe|spear|bow|staff|wand|ring|amulet|crown|gauntlets?|armou?r|shield|cloak|relic|artifact|artefact|pistol|rifle|gun|ship|vessel|airship|mech|forge|forged|smith|infused|enchanted|repaired|broke|broken|cracked)\b/g,
+  mind: /\b(thinks?|thought|wants?|plans?|remembers?|secret|fears?|hopes?|wonders?|decides?)\b/g,
+};
+function pickEngines(text, keys, n) {
+  const recent = (text || "").slice(-3000);
+  const low = recent.toLowerCase();
+  const last = (T().engineLast = T().engineLast || {});
+  const now = T().updateNo = (T().updateNo || 0) + 1;
+  const cardsOf = k => storyCards.filter(c => k === "world" ? lc(c.type) === lc(TRACK.placeType)
+    : k === "codex" ? isCodexCard(c) : k === "forge" ? isForgeCard(c)
+    : isCharCard(c) && !isYou(c.title)).map(c => lc(c.title)).filter(t => t.length > 2);
+  const known = storyCards.map(c => lc(c.title));
+  const newNames = [];
+  // capitalised names in mid-sentence ("She calls it Tidebreaker") that have no card yet
+  recent.replace(/([a-z,;:'"\u201d])(\s+)([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/g, (all, p, sp, n, i) => {
+    if (!known.some(t => t.includes(lc(n))) && newNames.length < 12) newNames.push({ n, i: i + p.length + sp.length });
+    return all;
+  });
+  const score = {};
+  for (const k of keys) {
+    let sc = Math.min(3, (low.match(ENGINE_HINTS[k]) || []).length);
+    for (const t of cardsOf(k)) if (low.includes(t)) sc += 2;
+    // a new name (no card yet) with this engine's hint words around it: likely something to record
+    for (const w of newNames) {
+      const near = low.slice(Math.max(0, w.i - 80), w.i + w.n.length + 80);
+      if ((near.match(ENGINE_HINTS[k]) || []).length) sc += 3;
+    }
+    sc += Math.min(4, now - (last[k] || 0));                   // waited longer -> more likely
+    score[k] = sc;
+  }
+  const pick = keys.slice().sort((a, b) => score[b] - score[a]).slice(0, n);
+  pick.forEach(k => { last[k] = now; });
+  return pick;
+}
+
+// On a check turn the AI writes ONLY tracker tags (that turn shows nothing in
+// the story). Story models follow this far better than a side-instruction.
+function TrackerContext(text) {
+  try {
+    ScriptSwitches();
+    if (trackerOff()) { T().trackerTurn = false; return { text }; }
+    if (engineOn("character")) setupPlayerFromPlotEssentials(text);
+    // Retry: AI Dungeon runs the same turn again (same action count, same last action).
+    // A retried turn is always a normal story turn; an update it would have done waits
+    // for the next Continue. This stops Retry from coming back blank.
+    const last = (typeof history !== "undefined" && history.length) ? (history[history.length - 1].text || "") : "";
+    const turnKey = currentTurn() + ":" + last.length + ":" + last.slice(-60);
+    const retry = T().lastTurnKey === turnKey;
+    T().lastTurnKey = turnKey;
+    let check;
+    if (retry) {
+      check = false;
+      if (T().lastWasCheck) T().pendingCheck = true;
+      T().typedThisTurn = false;
+      log("Tracker: retry, story turn");
+    } else check = isCheckTurn();
+    // Other scripts may use some turns for their own AI tasks. Never share
+    // a turn with them: wait for the next free Continue instead (a /update stays queued).
+    if (check && TRACK.otherScriptTask.test(text)) {
+      check = false;
+      T().pendingCheck = true;
+      log("Tracker: another script is using this turn, update postponed");
+    }
+    T().lastWasCheck = check;
+    log("Tracker: turn " + currentTurn() + ", check " + check + ", " + sceneSummary());
+
+    if (!check) {
+      // normal turn: one-line scene reminder just before the latest paragraph
+      if (TRACK.showSceneEachTurn && engineOn("character")) {
+        const ws = engineOn("world") ? worldSummary(readScene(findCard(TRACK.sceneTitle)).loc) : "";
+        const note = "\n[" + sceneSummary() + (ws ? " The place: " + ws + "." : "") + "]\n";
+        // Only ever add at the very end, next to the latest action: Optimized Context
+        // (and caching) keep everything earlier untouched, so the note must never go further back
+        const body = text.replace(/\s+$/, ""), tail = text.slice(body.length);
+        const i = body.lastIndexOf("\n");
+        const at = i > 0 && body.length - i <= TRACK.noteWindow ? i : body.length;
+        text = body.slice(0, at) + note + body.slice(at) + tail;
+      }
+      return { text };
+    }
+
+    T().trackerTurn = true;
+    T().lastCheckTurn = currentTurn();
+    T().codexNew = 0;
+    T().forgeNew = 0;
+    const sc = readScene(findCard(TRACK.sceneTitle));
+    const G = {};
+    if (engineOn("character")) G.scene =
+      "the scene: Scene|player|NAME (the player character's name; leave it out if the story never names them), Scene|loc|PLACE (where the player is), " +
+      "Scene|join|NAME (only for someone who has just joined the player), Scene|leave|NAME (only for someone who has just left), " +
+      "PLACE|place|SHORT DESCRIPTION (for a named place visited or mentioned for the first time)";
+    if (engineOn("world")) G.world =
+      "places (for every named place the story gives news about, including places the player is not at): " +
+      "PLACE|condition|STATE (damage, repairs, how the place is now), PLACE|control|WHO (who rules or holds it), " +
+      "PLACE|event+|WHAT HAPPENED (something important that happened there), " +
+      "PLACE|rumor+|CLAIM (from NAME) (news from someone who was not there or whose news may be old), " +
+      "PLACE|confirm|RUMOR (when someone who was there confirms a rumor). " +
+      "For a place the player is NOT at, end the value with (seen by NAME) if that person saw it there themselves recently, or (reported by NAME) if they only heard it";
+    if (engineOn("codex")) G.codex =
+      "lore: NAME|faction|SHORT DESCRIPTION, NAME|creature|SHORT DESCRIPTION, NAME|lore|SHORT DESCRIPTION " +
+      "(for NAMED groups, creature kinds, legends or history that matter to the story; at most 3 new ones), " +
+      "NAME|fact+|NEW FACT (something new learned about an existing faction, creature or lore entry)";
+    if (engineOn("forge")) G.forge =
+      "special equipment (only special NAMED equipment, weapons, armour, clothing, relics, ships or vehicles, like the Moonblade Daggers; " +
+      "never ordinary gear such as a guard's sword, and never living things like mounts, pets or crew): " +
+      "ITEM|item|SHORT DESCRIPTION (first time it appears), ITEM|type|KIND (weapon, armour, clothing, tool, relic, ship, vehicle), " +
+      "ITEM|owner|NAME, ITEM|condition|STATE (e.g. cracked, destroyed, repaired), ITEM|where|PLACE (where it is, for ships, vehicles or items left somewhere), " +
+      "ITEM|ability+|WHAT IT CAN DO, ITEM|history+|WHAT HAPPENED TO IT (forged, broken, repaired, infused, stolen)";
+    if (engineOn("mind")) G.mind =
+      "minds (named characters other than the player): NAME|goal|WHAT THEY WANT NOW, NAME|thought|A PRIVATE THOUGHT RIGHT NOW, " +
+      "NAME|memory+|AN IMPORTANT MOMENT THEY WILL REMEMBER (significant moments only)" +
+      (engineOn("character") ? "" : ", NAME|desc|SHORT DESCRIPTION (looks and role, for a named character met for the first time)");
+    if (engineOn("character")) G.status =
+      "status (only what is new or changed): NAME|loc|PLACE, NAME|outfit|CLOTHES, NAME|gear+|ITEM, NAME|gear-|ITEM, " +
+      "NAME|injury+|INJURY, NAME|injury-|INJURY, NAME|mood|MOOD (a few words), " +
+      "NAME|rel|OTHER NAME: FEELING, " +
+      "never put weapons or shields in outfit (they are gear), " +
+      "OLD NAME|name|NEW NAME (a character who already has a card learns or reveals a real or new name, e.g. Moon Spirit|name|Eithne; never introduce them as someone new), " +
+      "NAME|desc|SHORT DESCRIPTION (for a named character met for the first time: looks and role; give them their full " +
+      "starting status at once: NAME|outfit, NAME|gear+ (what they carry), NAME|mood (how they felt BEFORE meeting the player) and NAME|injury+ if hurt), " +
+      "NAME|personality|TRAITS (only for those listed below as needing one: a few lasting traits), " +
+      "NAME|grow|NEW PERSONALITY because EVENT (RARE: only when a major event has clearly and lastingly changed who someone is)";
+    // The AI can only write about a dozen tags per update and follows a short task
+    // best, so each update asks for the scene, the two side engines that matter most
+    // for the recent story (or have waited longest), then the status.
+    const chosen = pickEngines(text, ["world", "codex", "forge", "mind"].filter(k => G[k]), 2);
+    log("Tracker: this update covers " + ["scene", ...chosen, "status"].filter(k => G[k]).join(", "));
+    const parts = [G.scene, ...chosen.map(k => G[k]), G.status].filter(Boolean)
+      .map((x, i) => (i + 1) + ") " + x);
+    let task = "[TRACKER UPDATE - not part of the story. Using the story above, write one tag per line " +
+      "for the current state of things, in the format @@Name|field|value@@ . Write the groups in this order and keep tags short: " + parts.join(". ") + ". " +
+      "Only write tags for things the story shows or that changed; skip anything unknown or unchanged and never write none. " +
+      "Use real names from the story, in full; for the player character you may write You. " +
+      "Skip unnamed people (a guard, the stranger). Only tags, no story.]\n";
+    task += "Last known: " + sceneSummary() + " Write tags for what is true NOW, including anything that " +
+      "changed in the recent story.\n";
+    if (engineOn("character")) {
+      const need = needsDescription();
+      if (need.length) task += "These still need a description tag (desc for people, place for places): " + need.join(", ") + ".\n";
+      const needP = needsPersonality();
+      if (needP.length) task += "These still need a personality tag: " + needP.join(", ") + ".\n";
+      const needS = needsStartingStatus();
+      if (needS.length) {
+        task += "These still need their starting status (outfit, gear+, mood as it was before they met the player, injury+ if hurt): " + needS.join(", ") + ".\n";
+        const asked = (T().statusAsked = T().statusAsked || {});
+        needS.forEach(n => { asked[lc(n)] = (asked[lc(n)] || 0) + 1; });
+      }
+    }
+    // prime the reply so the AI starts writing tags straight away
+    // (it always ends inside a tag, so the AI has to start writing)
+    const primer = engineOn("character")
+      ? (sc.player ? "@@Scene|player|" + sc.player + "@@\n" : "") + "@@Scene|loc|"
+      : "@@" + (engineOn("world") && sc.loc ? sc.loc + "|condition|" : "");
+    T().trackerPrimer = primer;
+    text = text.replace(/\s+$/, "") + "\n\n" + task + primer;
+    return { text };
+  } catch (e) {
+    log("Tracker context error: " + e);
+    return { text };
+  }
+}
+
+function TrackerOutput(text) {
+  const original = text;
+  try {
+    ScriptSwitches();
+    if (trackerOff()) { T().trackerTurn = false; return { text }; }
+    if (engineOn("character")) ensureStatusBlocks(); else noticeDeletedCards();
+    const trackerTurn = !!T().trackerTurn;
+    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-attach the primer
+    T().trackerTurn = false;
+    T().trackerPrimer = "";
+    if (trackerTurn) { T().forceCheck = false; T().pendingCheck = false; }
+
+    const tags = text.match(TAG_RE) || [];
+    if (trackerTurn || tags.length) log("Tracker: " + tags.length + " tag(s) " + tags.join(" "));
+    if (trackerTurn) {
+      // the AI sometimes stops after a tag or two: try again on the next Continue (at most twice)
+      const real = tags.filter(t => !/\|\s*(?:@@|\]\])$/.test(t) && !/^@@Scene\|player\|/i.test(t)).length;
+      if (real < 2 && (T().retries || 0) < 2) { T().retryCheck = true; T().retries = (T().retries || 0) + 1; log("Tracker: update came back almost empty, will retry on Continue"); }
+      else { T().retryCheck = false; T().retries = 0; if (real >= 2) T().lastGoodUpdate = currentTurn(); }
+    }
+    T().joinedNow = []; T().lastRef = {};
+    text = text.replace(TAG_RE, (_, n, f, v) => { applyUpdate(n, f, v); return ""; });
+    T().joinedNow = [];
+    if (tags.length || !T().tidied) { tidyCards(); T().tidied = true; }
+    if (!trackerTurn) autoManager();          // Genesis core: never on an engine update turn
+
+    if (trackerTurn) return { text: "\u200B" };   // tracker turn: show nothing in the story
+
+    text = text.replace(/(@@|\[\[)[^@\]\n]*$/, "");        // remove a half-written tag at the end
+    text = text.replace(/\[\s*\]/g, "");                    // leftovers of tags AI Dungeon emptied
+    if (tags.length) text = text.replace(/^\s*\n/, "");
+    text = text.replace(/[ \t]+\n/g, "\n").replace(/[ \t]+$/, "");
+    if (!text.trim()) text = "\u200B";
+    return { text };
+  } catch (e) {
+    log("Tracker output error: " + e);
+    return { text: original };
+  }
+}
