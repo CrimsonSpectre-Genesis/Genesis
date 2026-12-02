@@ -4,6 +4,7 @@
 
 - Added `examples/omerta-academy/`: an Unrated (18+) mafia romance built on Genesis Beta + Ember Engine, in two versions (The Heiresses and The Heirs). Each has 36 importable story cards and its plot text.
 - Ember Engine : Genesis Add-on 1.0 is now published on AI Dungeon.
+- Both Omertà versions now start with Ember switched on (Mishaps on), using a ready-made Ember Engine card.
 
 ## Ember Engine : Genesis Add-on 1.0 (December 2026)
 
