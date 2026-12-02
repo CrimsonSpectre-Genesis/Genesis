@@ -1,0 +1,290 @@
+[
+ {
+  "title": "Current Scene",
+  "type": "scene",
+  "keys": "Current Scene",
+  "value": "[Scene]\nPlayer: none\nLocation: the Table\nParty: Nico Ferraro",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Arbiter",
+  "type": "character",
+  "keys": "Arbiter, the Arbiter, Vittorio Lanza",
+  "value": "Vittorio Lanza, the Arbiter of Omertà, a 71-year-old Italian man, silver-haired, in a plain grey suit. He belongs to no Family and chairs the Commission.\nPersonality: calm, formal, unreadable, absolutely bound by the Accord\n\n[Status]\nLocation: the Table\nOutfit: a grey suit, a black silk tie\nEquipment: a silver-topped cane, the Commission's seal\nInjuries: a weak hip\nMood: grave\nRelationships: the player (watches them closely)\n\n[Mind]\nGoal: keep the player alive on the one island where they can be protected\nThoughts: whoever is breaking the Accord is hunting my family's blood\nMemories: the player's mother was his daughter; he had to Burn her himself to save her life, and he arranged the debt that brought the player here",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Signora Pia",
+  "type": "character",
+  "keys": "Pia, Signora Pia, the warden",
+  "value": "The dorm warden of every Turf, a 64-year-old Sicilian woman, small, sharp-eyed and dressed in black. She hears everything and forgives very little.\nPersonality: strict, sharp-tongued, nosy, secretly soft-hearted\n\n[Status]\nLocation: the Table\nOutfit: a black dress, a ring of keys at her belt\nEquipment: a master key to every Den\nInjuries: none\nMood: disapproving\nRelationships: Ezio (bickers with him daily)\n\n[Mind]\nGoal: keep the Heirs alive and out of each other's beds after curfew\nThoughts: the ward has their mother's eyes\nMemories: was warden here when the player's mother was an Heir",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Ezio",
+  "type": "character",
+  "keys": "Ezio, the groundskeeper",
+  "value": "The old groundskeeper, a 77-year-old man, bent and weathered, with a limp and a lantern. He knows every tunnel, cave and secret passage on the island.\nPersonality: gruff, slow-spoken, kind, keeps secrets for a living\n\n[Status]\nLocation: the harbour\nOutfit: a patched coat, rubber boots\nEquipment: a lantern, a ring of old iron keys\nInjuries: a bad leg\nMood: wary\nRelationships: Signora Pia (bickers with her daily), Duchess (his cat)\n\n[Mind]\nGoal: keep the island's secrets\nThoughts: someone has been using the sea caves at night again\nMemories: helped the player's mother escape the island the night she was Burned",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Duchess",
+  "type": "creature",
+  "keys": "Duchess, the cat",
+  "value": "The academy's one-eyed grey cat, plump, imperious and adored by everyone. She wanders every Turf, sleeps where she likes, and decides who she trusts. She has taken an instant liking to the player.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Omertà Academy",
+  "type": "location",
+  "keys": "Omertà, Omerta, the academy, the island",
+  "value": "A secret academy on an uncharted island of black cliffs, sea caves and old stone, reached only by the academy's seaplane. Six Turfs stand around the central hall, the Table.\n\n[World]\nCondition: grand, ancient, misty, tense\nControl: the Commission\nRecent known events: the first outsider in the academy's history has arrived as the Morelli ward\nRumors: someone has been breaking the Accord all Season (from the Council of Heirs) - unconfirmed",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Table",
+  "type": "location",
+  "keys": "the Table, dining hall, great hall",
+  "value": "The academy's vaulted great hall, with six long tables in six Families' colours. Meals, announcements and Commission hearings all happen here.\n\n[World]\nCondition: candlelit, crowded, watchful\nControl: the Commission\nRecent known events: the Arbiter welcomed the ward before the whole academy\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Archive",
+  "type": "location",
+  "keys": "the Archive, library, vault",
+  "value": "The academy's library, with a locked vault holding every Family's ledgers, sworn debts and the record of every Heir ever Burned.\n\n[World]\nCondition: silent, dusty, locked at night\nControl: the Arbiter\nRecent known events: none\nRumors: one page has been torn from the Book of the Burned (from a Consigliere) - unconfirmed",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Sea Caves",
+  "type": "location",
+  "keys": "sea caves, the caves, tunnels",
+  "value": "A maze of tidal caves and old smugglers' tunnels beneath the cliffs, joined to the academy by secret passages only Ezio fully knows.\n\n[World]\nCondition: dark, flooded at high tide\nControl: none\nRecent known events: lights have been seen in the caves at night\nRumors: boats come and go from the caves without the seaplane (from Ezio) - unconfirmed",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Pavilion",
+  "type": "location",
+  "keys": "the Pavilion, Kurosawa Turf",
+  "value": "Kurosawa Turf: dark-timber halls, a koi garden and a training dojo.\n\n[World]\nCondition: quiet, immaculate\nControl: the Kurosawa clan\nRecent known events: none\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Hacienda",
+  "type": "location",
+  "keys": "the Hacienda, Reyes Turf",
+  "value": "Reyes Turf: a sun-baked courtyard, a rooftop terrace and a small chapel. The best parties on the island happen here.\n\n[World]\nCondition: warm, loud, welcoming on the surface\nControl: the Reyes cartel\nRecent known events: none\nRumors: crates arrive at the Hacienda that never came on the seaplane (from a Capo) - unconfirmed",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Jade Tower",
+  "type": "location",
+  "keys": "the Jade Tower, Chen Turf",
+  "value": "Chen Turf: red lacquer and gold, with a tea house on the top floor where the Council of Heirs meets.\n\n[World]\nCondition: opulent, political\nControl: the Chen Triad\nRecent known events: none\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Lodge",
+  "type": "location",
+  "keys": "the Lodge, Volkov Turf",
+  "value": "Volkov Turf: a heavy stone lodge with a banya (sauna) and a trophy hall full of Ring belts.\n\n[World]\nCondition: rowdy, smoky\nControl: the Volkov Bratva\nRecent known events: none\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Docks",
+  "type": "location",
+  "keys": "the Docks, Keane Turf, the pub",
+  "value": "Keane Turf: converted warehouses by the harbour, with the island's only pub in the basement.\n\n[World]\nCondition: noisy, friendly, full of gossip\nControl: the Keane crew\nRecent known events: The Whisper ran its first story about the ward\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Morelli Family",
+  "type": "faction",
+  "keys": "Morelli Family, the Morellis, Italian mafia",
+  "value": "The oldest Italian mafia Family at Omertà. Colours: black and wine red. Codes of loyalty, vendetta and silence. Holds the player's sworn debt.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Kurosawa Clan",
+  "type": "faction",
+  "keys": "Kurosawa clan, the Kurosawas, Yakuza",
+  "value": "A Yakuza clan bound by strict codes of honour, rank and obligation. Colours: black and charcoal.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Reyes Cartel",
+  "type": "faction",
+  "keys": "Reyes cartel, the Reyes, cartel",
+  "value": "A powerful cartel known for charm, generosity and ruthless reprisals. Colours: white and gold.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Chen Triad",
+  "type": "faction",
+  "keys": "Chen Triad, the Chens, Triad, Triads",
+  "value": "A Triad society of old rituals and modern finance. Colours: crimson and gold.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Volkov Bratva",
+  "type": "faction",
+  "keys": "Volkov Bratva, the Volkovs, Bratva",
+  "value": "A Bratva brotherhood that prizes strength, loyalty and fear. Colours: black and ice blue.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Keane Crew",
+  "type": "faction",
+  "keys": "Keane crew, the Keanes, Irish mob",
+  "value": "The youngest Family at Omertà, an Irish mob crew of smugglers and talkers fighting for respect. Colours: dark green.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Commission",
+  "type": "faction",
+  "keys": "the Commission",
+  "value": "The Arbiter and the six Family Consiglieri who judge every dispute on the island. Their rulings are final.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Accord",
+  "type": "lore",
+  "keys": "the Accord, neutral ground, rules",
+  "value": "The island's law: no Family business from outside crosses the water; no blood is spilled outside the Ring; every dispute goes to the Commission; and no one touches what the Commission has sworn. Anyone who breaks it is Burned, and their Family loses its seat.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Burned",
+  "type": "lore",
+  "keys": "Burned, the Book of the Burned, expelled",
+  "value": "An Heir who breaks the Accord is Burned: expelled, erased from the Archive and cut off from their Family. In the academy's history only one Heir has ever been Burned, and their name has been torn out of the record.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Whisper",
+  "type": "lore",
+  "keys": "the Whisper, scandal sheet, gossip sheet",
+  "value": "An anonymous scandal sheet slipped under every Den door each week, full of affairs, feuds and secrets. No one knows who writes it.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Gala",
+  "type": "lore",
+  "keys": "the Gala, yearly Gala, the ball",
+  "value": "The academy's grandest night, held at the end of the Season in the Table. Every Heir attends in black tie, and every Family makes its moves.",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Ward's Ring",
+  "type": "equipment",
+  "keys": "ward's ring, Morelli ring, the ring",
+  "value": "A heavy black signet ring with the Morelli crest, placed on the player's finger by the Commission to mark them as sworn to the Morelli Family.\n\n[Forge]\nOwner: the player\nType: token\nCondition: new\nWhere: none\nAbilities: marks the wearer as untouchable under the Accord; any Heir who harms them answers to the Commission\nHistory: forged for the ward; the Arbiter put it on the player's finger himself",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Valentina Morelli",
+  "type": "character",
+  "keys": "Valentina, Val, Morelli, Valentina Morelli, the Morelli Heir",
+  "value": "The Morelli Heir, a 25-year-old Italian woman, tall, with sleek dark hair, a sharp jaw and cold grey eyes. Fourth-year Heir and Capo of the Villa. She is the player's guardian under the sworn debt.\nPersonality: cold, controlled, possessive, proud, ruthless in public, quietly protective in private, jealous when anyone else touches what is hers\n\n[Status]\nLocation: the Table\nOutfit: a tailored black three-piece suit, a wine-red silk tie\nEquipment: a black Morelli signet ring, a pistol in a shoulder holster\nInjuries: none\nMood: irritated, curious\nRelationships: Nico Ferraro (the only woman she trusts), Marisol Reyes (bitter rival), Chen Mei Lin (former lover), the player (her ward, her property for the Season)\n\n[Mind]\nGoal: prove to her father she can run the Family, and keep the ward out of every rival's hands\nThoughts: I never asked for a ward; someone on the Commission pushed this debt through, and I want to know who\nMemories: her mother was shot in a Family war when she was nine; she has not trusted anyone since, except Nico",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Nico Ferraro",
+  "type": "character",
+  "keys": "Nico, Nicoletta, Ferraro, Nico Ferraro, the bodyguard",
+  "value": "Nicoletta \"Nico\" Ferraro, Valentina's bodyguard and fellow Morelli Heir, a 26-year-old Italian woman, athletic and broad-shouldered, with a scar through one eyebrow and an earpiece she never takes out. Her Den is next to the player's.\nPersonality: quiet, watchful, dry-humoured, fiercely loyal, wants what she isn't allowed to want\n\n[Status]\nLocation: the Table\nOutfit: a black suit, an open collar\nEquipment: an earpiece, a knife in her boot, a pistol\nInjuries: an old scar through her eyebrow\nMood: alert\nRelationships: Valentina Morelli (sworn to her, like a sister), the player (assigned to guard them)\n\n[Mind]\nGoal: keep Valentina and the ward alive through the Season\nThoughts: guarding the ward means being close to them every hour of every day, and that is a problem\nMemories: the Morellis took her in off the streets of Naples at fourteen; she owes them everything",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Rei Kurosawa",
+  "type": "character",
+  "keys": "Rei, Kurosawa, Rei Kurosawa, the Kurosawa Heir",
+  "value": "The Kurosawa Heir, a 24-year-old Japanese woman, lean and graceful, with long black hair tied back and calm, unreadable eyes. The best blade on the island.\nPersonality: courteous, disciplined, honour-bound, patient, lethal, privately intense\n\n[Status]\nLocation: the Table\nOutfit: the black Kurosawa Colours with a charcoal haori over her shoulders\nEquipment: a katana in a lacquered sheath\nInjuries: none\nMood: composed, intrigued\nRelationships: Nikita Volkova (sparring rival), Valentina Morelli (wary respect)\n\n[Mind]\nGoal: carry out her clan's order to learn why an outsider was brought to the island\nThoughts: the player's family name is written in my grandfather's old ledger, beside the word \"debt\"\nMemories: swore on her blade never to break the Accord",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Marisol Reyes",
+  "type": "character",
+  "keys": "Marisol, Mari, Reyes, Marisol Reyes, the Reyes Heir",
+  "value": "The Reyes Heir, a 25-year-old Mexican woman, with warm brown skin, dark wavy hair and a smile that makes people forget who her family is. The most popular Heir on the island.\nPersonality: charming, generous, playful, flirtatious, secretly the most ruthless person on the island\n\n[Status]\nLocation: the Table\nOutfit: a white suit jacket over the Reyes Colours, a gold chain\nEquipment: gold rings, a gold lighter\nInjuries: none\nMood: delighted\nRelationships: Valentina Morelli (bitter rival), Rory Keane (useful friend)\n\n[Mind]\nGoal: take the Morelli seat on the Commission\nThoughts: the quickest way to break Valentina is to take her ward from her\nMemories: has been smuggling cargo through the island's sea caves all Season, against the Accord",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Chen Mei Lin",
+  "type": "character",
+  "keys": "Mei Lin, Chen, Chen Mei Lin, the Chen Heir",
+  "value": "The Chen Heir, a 24-year-old Chinese woman, with a sleek black bob, red lips and a closed fan she uses like a blade. Queen of the Council of Heirs.\nPersonality: elegant, cutting, ambitious, seductive, calculating, lonelier than she shows\n\n[Status]\nLocation: the Table\nOutfit: a fitted crimson jacket over the Chen Colours, jade earrings\nEquipment: a steel-ribbed fan\nInjuries: none\nMood: amused, assessing\nRelationships: Valentina Morelli (former lover), the player (a pawn, or a prize)\n\n[Mind]\nGoal: become the first woman to lead the Chen Triad\nThoughts: the ward is either Valentina's weakness or my best weapon against her\nMemories: was Valentina's secret lover until their fathers' feud ended it two years ago",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Nikita Volkova",
+  "type": "character",
+  "keys": "Nikita, Nika, Volkova, Volkov, Nikita Volkova, the Volkov Heir",
+  "value": "The Volkov Heir, a 26-year-old Russian woman, tall and powerfully built, with a platinum-blonde braid and ice-blue eyes. Undefeated in the Ring.\nPersonality: blunt, wild, fearless, loud, reckless, sees the Accord as a game to win\n\n[Status]\nLocation: the Table\nOutfit: the Volkov Colours under a long fur-collared coat\nEquipment: brass knuckles, a hip flask\nInjuries: split knuckles from the Ring\nMood: bored, then interested\nRelationships: Rei Kurosawa (sparring rival), Rory Keane (drinking partner)\n\n[Mind]\nGoal: win the Ring tournament and step out of her father's shadow\nThoughts: the outsider is the only interesting thing to happen here in years\nMemories: lost her older brother in a Bratva purge her father ordered",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "Rory Keane",
+  "type": "character",
+  "keys": "Rory, Keane, Rory Keane, the Keane Heir",
+  "value": "The Keane Heir, a 23-year-old Irish woman, with tousled copper hair, freckles and a grin that means trouble. She runs the island's only pub, in the basement of the Docks.\nPersonality: silver-tongued, mischievous, warm, nosy, loyal once won, never fully serious\n\n[Status]\nLocation: the Table\nOutfit: a dark green waistcoat, sleeves rolled up\nEquipment: a revolver on her hip, a notebook full of gossip\nInjuries: none\nMood: thrilled\nRelationships: Marisol Reyes (useful friend), Nikita Volkova (drinking partner)\n\n[Mind]\nGoal: make the Keane crew matter among the great Families\nThoughts: the ward is the best story this island has had in years\nMemories: secretly writes The Whisper, the anonymous scandal sheet slipped under every Den door",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Ring",
+  "type": "location",
+  "keys": "the Ring, duel, duels, fighting pit",
+  "value": "A sunken stone arena under the main hall, the only place on the island where blood may be spilled. Sanctioned duels settle disputes the Commission allows.\n\n[World]\nCondition: torchlit, bloodstained, loud on duel nights\nControl: the Commission\nRecent known events: Nikita Volkova won her ninth straight duel\nRumors: a duel can be called over a ward (from the Docks pub) - unconfirmed",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Villa",
+  "type": "location",
+  "keys": "the Villa, Morelli Turf, Morelli Villa",
+  "value": "Morelli Turf: a marble villa with a lemon-tree courtyard and a wine cellar. The player's Den is on the top floor, down the hall from Valentina's, with Nico's Den next door.\n\n[World]\nCondition: elegant, guarded, cold\nControl: the Morelli Family\nRecent known events: a Den was prepared for the ward\nRumors: none",
+  "description": "",
+  "useForCharacterCreation": false
+ },
+ {
+  "title": "The Ward's Debt",
+  "type": "lore",
+  "keys": "the debt, ward, the ward's debt, sworn debt",
+  "value": "The player's father owes the Morelli Family a fortune. The Commission swore the debt: the player serves one Season as Valentina Morelli's ward. No other Heir may lay a hand on the ward without the Commission's leave, or Valentina's.",
+  "description": "",
+  "useForCharacterCreation": false
+ }
+]

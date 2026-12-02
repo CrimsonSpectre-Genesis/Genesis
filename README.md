@@ -14,9 +14,10 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 | `standalones/mind/` | **Mind Engine : Genesis** | Genesis Core + Mind Engine only. |
 | `standalones/codex/` | **Codex Engine : Genesis** | Genesis Core + Codex Engine only. |
 | `standalones/forge/` | **Forge Engine : Genesis** | Genesis Core + Forge Engine only. |
-| `addons/ember/` | **Ember Engine : Genesis Add-on** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. |
+| `addons/ember/` | **Ember Engine : Genesis Add-on** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
+| `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |
 
-Each folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`.
+Each script folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`. The example folder holds story cards and plot text instead.
 
 ## The engines
 
@@ -44,6 +45,10 @@ Type in any mode:
 - `/check`: run a full check now
 - `/track Name | field | value`: set something by hand (see each script's description for fields)
 - `/ember`: update Ember's hearts now (Ember add-on)
+
+## Example scenario
+
+**The Omertà Academy** (Unrated, NSFW, 18+) shows Genesis Beta and Ember working together: 36 story cards with Status, Mind, World and Forge sections already filled in. See [examples/omerta-academy](examples/omerta-academy/).
 
 ## Roadmap
 
