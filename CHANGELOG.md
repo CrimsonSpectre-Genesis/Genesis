@@ -1,5 +1,13 @@
 # Changelog
 
+## Ember Engine 1.2 (4 December 2026)
+
+- **More reliable updates:** hidden heart updates now use `%%Name|field|value%%` tags, and the reply is primed so the AI carries on a tag instead of writing story. Older `<<...>>` tags and plain `Name : field : value` lines still work.
+- **Smarter age check:** a character's age comes from their own description (an `Age:` line, "Name, 30," or the first age in the description). Memories, thoughts and other sections are ignored, so an adult who remembers their childhood is no longer mistaken for a minor. Clear minor words still block a heart.
+- **Graphic explicit Heat:** `explicit` now asks for intimate scenes written frankly and in full, moment by moment, with nothing skipped or faded out. How far it goes still depends on the player's AI model and settings.
+- Tests added in `addons/ember/tests/` (`node addons/ember/tests/test.js` etc.).
+- Published on AI Dungeon as v4 (Unrated). Both Omertà Academy versions picked it up automatically.
+
 ## Genesis Beta 1.1, Mastery Engine : Genesis 1.0, Ember 1.1 (4 December 2026)
 
 **Genesis Beta 1.1**

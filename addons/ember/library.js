@@ -1,5 +1,11 @@
 /* ==================================================================
-   EMBER ENGINE 1.1  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.2  -  a Genesis support script (add-on)
+   1.2: hidden updates use %%Name|field|value%% tags (AI Dungeon strips < >),
+   and the AI's reply starts with the first tag already begun, so it
+   writes tags instead of story or summaries.
+   1.1.1: a character's age is read from their own description or Age:
+   line only, so a memory like "when she was 9 years old" no longer
+   marks an adult as under 18.
    1.1: Experience (first time / some / experienced), Heat (tease /
    steamy / explicit), /ember commands, and Ember's own section on
    the "Genesis Commands" card (Genesis Beta 1.1 or later).
@@ -37,7 +43,7 @@
      story reveals it, and it only ever moves forward.
    - Heat: how far intimate scenes go, once both characters clearly
      agree: tease (fade to black), steamy (sensual, not graphic) or
-     explicit (full detail). Set it on the "Ember Engine" card.
+     explicit (graphic, nothing held back). Set it on the "Ember Engine" card.
    - Commands:
        /ember                                update the hearts now
        /ember heat | explicit                tease, steamy or explicit
@@ -115,6 +121,35 @@ const Ember = (() => {
     const a = youngestAge(text);
     return a !== null && a < 18;
   }
+  // A character's card: only THEIR OWN age counts. Engine sections ([Status], [Mind]...)
+  // and lines about the past or other people (Memories, Thoughts, Shaped by...) are
+  // ignored, so "lost her mother when she was 9 years old" never marks an adult as a minor.
+  const STRONG_MINOR = /\b(underage|under-age|minor|loli|lolita|shota|jailbait|not yet (an )?adult|not of age|under (the age of )?(18|eighteen))\b/i;
+  function cardSelf(entry) {
+    const body = (entry || "").split(/\n\s*\[[A-Za-z ]+\]/)[0];          // the description, before any [Section]
+    return body.split("\n").filter(l => !/^\s*(memories|memory|thoughts|goal|goals|shaped by|secrets?|history|relationships)\s*:/i.test(l)).join("\n");
+  }
+  function ownAge(entry) {
+    const line = /^\s*age\s*[:=]\s*(\d{1,3})\b/mi.exec(entry || "");   // an explicit "Age: 24" line wins
+    if (line) return parseInt(line[1], 10);
+    const self = cardSelf(entry);
+    // "Mara, 30, an innkeeper" / "Nico, 26." : the age right after the name
+    const lead = /^\s*[^,\n]{1,60},\s*(?:aged?\s+)?(\d{1,2})\s*[,.;)]/.exec(self);
+    let first = lead ? parseInt(lead[1], 10) : null, at = lead ? lead.index : Infinity;
+    for (const re of AGE_PATTERNS) {
+      re.lastIndex = 0;
+      const m = re.exec(self);
+      if (m && m.index < at) { at = m.index; first = parseInt(m[1], 10); }
+    }
+    return first;                                                          // the first age in their description
+  }
+  function cardLooksMinor(entry) {
+    const self = cardSelf(entry);
+    const age = ownAge(entry);
+    if (age !== null && !isNaN(age)) return age < 18 || STRONG_MINOR.test(self);
+    return looksMinor(self);                                               // no age given: any minor wording blocks
+  }
+
   // age written by the AI in a tag: true = adult, false = minor, null = unclear
   function ageVerdict(v) {
     const s = lc(v);
@@ -178,7 +213,7 @@ const Ember = (() => {
       "Ember Engine: " + (S.on ? "on" : "off") + "\nTracks attraction, closeness, spark, curiosities and limits for adult characters in a romance.\n\n" +
       "Mature rating confirmed: " + (S.mature ? "yes" : "no") + "\nChange to yes only if this scenario is rated Mature or Unrated and every player is 18 or older. Ember stays asleep until this says yes.\n\n" +
       "Mishaps: " + (S.mishaps ? "on" : "off") + "\nNow and then, at the most heated moment, something awkward and funny gets in the way.\n\n" +
-      "Heat: " + S.heat + "\nHow far intimate scenes go once both characters clearly agree: tease (flirting and tension, scenes fade to black), steamy (sensual, not graphic) or explicit (written in full detail).\n\n" +
+      "Heat: " + S.heat + "\nHow far intimate scenes go once both characters clearly agree: tease (flirting and tension, scenes fade to black), steamy (sensual, not graphic) or explicit (graphic and in full, nothing held back).\n\n" +
       "Random experience: " + (S.randomExp ? "on" : "off") + "\nWhen nothing in the story or a character's card says how experienced someone is, Ember rolls it once, shaped by their nature, and keeps it hidden until the story reveals it.\n\n" +
       "Status: " + status;
     if (card.entry !== e) card.entry = e;
@@ -251,7 +286,7 @@ const Ember = (() => {
   const HEAT = {
     tease: "Keep intimacy to flirting, tension and kisses; when things go further, fade to black and pick up afterwards.",
     steamy: "Intimate scenes are sensual and suggestive, focused on feelings and sensation, without graphic detail.",
-    explicit: "Intimate scenes are written in full, explicit detail."
+    explicit: "Write intimate scenes graphically and in full: frank, anatomically explicit language, every touch, sensation and reaction described moment by moment as it happens. Nothing is skipped, summarised, glossed over or faded out; let the scene play out completely before moving on."
   };
   const normHeat = v => { const s = lc(v); return /tease|mild|soft|fade/.test(s) ? "tease" : /explicit|graphic|full|nsfw|spicy/.test(s) ? "explicit" : /steam|sensual|medium/.test(s) ? "steamy" : ""; };
 
@@ -338,7 +373,8 @@ const Ember = (() => {
   }
 
   /* ---------------- reading the AI's tags ---------------- */
-  const TAG = /<<\s*([^|<>\n]+?)\s*\|\s*([^|<>\n]+?)\s*\|\s*([^<>\n]+?)\s*>>/g;
+  // %%Name|field|value%% (1.2); the older <<Name|field|value>> still works
+  const TAG = /(?:<<|%%)\s*([^|<>%\n]+?)\s*\|\s*([^|<>%\n]+?)\s*\|\s*([^<>%\n]+?)\s*(?:>>|%%)/g;
   const FIELD = {
     age: "age", nature: "nature", personality: "nature", style: "nature",
     romance: "romance", rel: "romance", bond: "romance", with: "romance", attraction: "romance", feeling: "romance",
@@ -356,8 +392,12 @@ const Ember = (() => {
     text.replace(TAG, (_, n, f, v) => { tags.push({ n: n.trim(), f: FIELD[lc(f)] || "", v: v.trim() }); return ""; });
     // "Nico" and "Nico Ferraro" are one person: use the name on their story card
     if (!tags.length) for (const l of text.split("\n")) {   // the AI left out the << >> marks
-      const m = /^\s*(?:<<)?\s*([^|<>\n]{1,40}?)\s*\|\s*([^|<>\n]{1,20}?)\s*\|\s*([^<>\n]+?)\s*(?:>>)?\s*$/.exec(l);
+      const m = /^\s*(?:<<|%%)?\s*([^|<>%\n]{1,40}?)\s*\|\s*([^|<>%\n]{1,20}?)\s*\|\s*([^<>%\n]+?)\s*(?:>>|%%)?\s*$/.exec(l);
       if (m) tags.push({ n: m[1].trim(), f: FIELD[lc(m[2])] || "", v: m[3].trim() });
+    }
+    if (!tags.length) for (const l of text.split("\n")) {   // the AI wrote "Name: field: value" instead
+      const m = /^\s*(?:<<|[-*\u2022]\s*)?\s*([^:|<>\n]{1,40}?)\s*:\s*([A-Za-z][A-Za-z+\-]{1,14})\s*:\s*([^<>\n]+?)\s*(?:>>)?\s*$/.exec(l);
+      if (m && FIELD[lc(m[2])]) tags.push({ n: m[1].trim(), f: FIELD[lc(m[2])], v: m[3].trim() });
     }
     for (const t of tags) { if (isYou(t.n)) continue; const c = charCard(t.n); if (c) t.n = c.title; }
     const adults = (E().adults = E().adults || []);
@@ -373,12 +413,12 @@ const Ember = (() => {
     for (const t of tags) {
       if (!t.f || t.f === "age" || isYou(t.n) || isBlocked(t.n)) { if (typed && t.f && isBlocked(t.n)) log("Ember: " + t.n + " is under 18 and never part of romance"); continue; }
       const card = charCard(t.n);
-      if (card && looksMinor(card.entry)) { block(t.n); continue; }
+      if (card && cardLooksMinor(card.entry)) { block(t.n); continue; }
       let h = H()[lc(t.n)];
       if (!h) {
         // never a heart without a clear adult age (typed by the player: the character's card may show it)
         // (or their story card plainly gives an adult age)
-        const cardAge = card ? youngestAge(card.entry) : null;
+        const cardAge = card ? ownAge(card.entry) : null;
         if (!adults.includes(lc(t.n)) && !(cardAge !== null && cardAge >= 18)) continue;
         h = H()[lc(t.n)] = newHeart(card ? card.title : t.n);
       }
@@ -388,7 +428,7 @@ const Ember = (() => {
       else if (t.f === "romance") {
         const m = /^(.+?)\s*[:\-\u2013]\s*(.+)$/.exec(t.v);
         const who = m ? m[1].trim() : t.v, how = m ? m[2].trim() : "";
-        if (isBlocked(who) || (charCard(who) && looksMinor(charCard(who).entry))) { block(who); continue; }
+        if (isBlocked(who) || (charCard(who) && cardLooksMinor(charCard(who).entry))) { block(who); continue; }
         if (/^(none|nobody|no one)$/i.test(who)) continue;
         const key = isYou(who) ? "you" : lc(who);
         if (/^(none|over|ended)$/i.test(how)) delete h.romance[key];
@@ -438,7 +478,7 @@ const Ember = (() => {
     // the player character is checked every time
     const p = playerName();
     const pc = p ? charCard(p) : null;
-    E().playerMinorCard = !!(pc && looksMinor(pc.entry));
+    E().playerMinorCard = !!(pc && cardLooksMinor(pc.entry));
     const st = status(S);
     if (card) writeSwitch(card, S, st.why);
     // Ember's own section on Genesis Beta's "Genesis Commands" card (1.1 or later)
@@ -463,7 +503,7 @@ const Ember = (() => {
       let cmd = false;
       text = text.replace(/\/ember\s+([^|\n\/]+?)\s*\|\s*([^|\n\/]+?)(?:\s*\|\s*([^\n\/]+?))?\s*(?=\/ember|\n|$)/gi, (all, a, b, c) => {
         if (c === undefined && /^heat$/i.test(a.trim())) { const h = normHeat(b); if (h) E().heatSet = h; }
-        else if (c !== undefined) typedTags.push("<<" + a.trim() + "|" + b.trim() + "|" + c.trim() + ">>");
+        else if (c !== undefined) typedTags.push("%%" + a.trim() + "|" + b.trim() + "|" + c.trim() + "%%");
         cmd = true;
         return "";
       });
@@ -504,7 +544,7 @@ const Ember = (() => {
         E().emberTurn = true;
         const known = Object.values(H()).slice(0, 6).map(h => h.name + ": " + (h.nature || "?") + (romanceText(h) ? "; " + romanceText(h) : "") + "; spark " + h.spark).join(" / ");
         const task = (known ? "[Ember notes so far: " + known + "]\n" : "") +
-          "[HEART UPDATE - not part of the story. Using the story above, write one tag per line in the format <<Name|field|value>> " +
+          "[HEART UPDATE - not part of the story. Using the story above, write one tag per line in the format %%Name|field|value%% " +
           "for each adult character (18 or older) who is in a romance or flirtation, or who clearly desires someone. Fields: " +
           "NAME|age|NUMBER or adult, " +
           "NAME|nature|ONE OR TWO WORDS (for example shy, romantic, loyal, flirtatious, bold, free-spirited, scandalous, insatiable), " +
@@ -513,8 +553,18 @@ const Ember = (() => {
           "NAME|curious+|SOMETHING THEY SAID THEY WANT TO TRY, NAME|limit+|SOMETHING THEY REFUSED, NAME|secret+|A HIDDEN AFFAIR, RIVAL LOVER OR DESIRE, " +
           "NAME|experience|first time, some or experienced (ONLY if the story itself has plainly said or shown how experienced they are; never guess). " +
           "Use You for the player. A character may have several romances. For anyone under 18 write only NAME|age|NUMBER. " +
-          "Only tags, one per line, each exactly like <<Nico|spark|warm>> . No story, no summaries.]\n";
-        E().primer = "<<";
+          "Only tags, one per line, each exactly like %%Nico|spark|warm%% . No story, no summaries.]\n";
+        // start the reply with the first tag already begun (like Genesis does), using a real name
+        // from the story, so the AI writes tags instead of story or a summary
+        const lead = here[0] || Object.values(H()).find(h => hasName(recent, h.name));
+        let who = lead ? lead.name : "";
+        if (!who) {
+          const pl = playerAliases();
+          const c = storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && c.title && !pl.includes(lc(c.title)) &&
+            !isBlocked(c.title) && !cardLooksMinor(c.entry) && hasName(recent, c.title.split(/\s+/)[0]));
+          if (c) who = c.title;
+        }
+        E().primer = who ? "%%" + who + "|" + (H()[lc(who)] ? "spark" : "age") + "|" : "%%";
         return { text: text.replace(/\s+$/, "") + "\n\n" + task + E().primer };
       }
 
@@ -584,7 +634,12 @@ const Ember = (() => {
       E().emberTurn = false;
       E().typed = false;
       if (mine) {
-        const got = applyTags((E().primer || "") + text);
+        // the reply may restate the tag the primer began ("Mara|age|30%%"): then only add "%%"
+        const pr = E().primer || "";
+        const restated = /^\s*(?:%%|<<)/.test(text) || /^\s*[^|\n%<>]{1,40}\|\s*[^|\n%<>]{1,20}\|/.test(text);
+        // the primer only belongs if the reply carries on a tag (it has %% or >> in it)
+        const carries = /%%|>>/.test(text);
+        const got = applyTags((restated ? (/^\s*(?:%%|<<)/.test(text) ? "" : "%%") : carries ? pr : "") + text);
         E().primer = "";
         E().lastUpdate = got ? turn() : turn() - CFG.every + 2;   // nothing usable: try again in 2 turns
         syncHeartsCard();
@@ -594,7 +649,7 @@ const Ember = (() => {
       // Genesis tags still in the text means Ember runs above Genesis
       if (/@@[^@\n|]+\|[^@\n|]+\|[^@\n]+@@/.test(text)) E().orderWarning = true;
       else if (/\S/.test(text.replace(ZW, ""))) E().orderWarning = false;
-      text = text.replace(TAG, "").replace(/<<[^<>\n]*$/, "");
+      text = text.replace(TAG, "").replace(/(?:<<|%%)[^<>%\n]*$/, "");
       // spark slowly cools when nothing new happens
       const t = turn();
       for (const h of Object.values(H())) {

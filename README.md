@@ -15,7 +15,7 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 | `standalones/codex/` | **Codex Engine : Genesis** | Genesis Core + Codex Engine only. |
 | `standalones/forge/` | **Forge Engine : Genesis** | Genesis Core + Forge Engine only. |
 | `standalones/mastery/` | **Mastery Engine : Genesis** | Genesis Core + Mastery Engine only. |
-| `addons/ember/` | **Ember Engine : Genesis Add-on 1.1** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
+| `addons/ember/` | **Ember Engine : Genesis Add-on 1.2** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
 | `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |
 
 Each script folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`. The example folder holds story cards and plot text instead.
@@ -29,7 +29,7 @@ Each script folder holds the four AI Dungeon script files: `library.js`, `input.
 - **Codex Engine:** factions, creatures and lore get their own cards with known facts.
 - **Forge Engine:** special named items get their own cards (Owner, Type, Condition, Where, Abilities, History).
 - **Mastery Engine** (off by default in Genesis Beta): a [Mastery] section with Skills, Magic, Powers and Abilities, each with its own switch. Levels are optional and a new level replaces the old one.
-- **Ember Engine** (add-on, 18+): follows romance and chemistry between adult characters: Nature, Experience, Romance, Spark, Curious about, Limits and Secrets, plus a Heat setting (tease, steamy or explicit). Its safeguards are always on: adults only, consent first, and limits are firm.
+- **Ember Engine** (add-on, 18+): follows romance and chemistry between adult characters: Nature, Experience, Romance, Spark, Curious about, Limits and Secrets, plus a Heat setting (tease, steamy or graphic explicit). Its safeguards are always on: adults only, consent first, and limits are firm.
 
 ## How to install
 
