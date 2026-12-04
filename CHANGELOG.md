@@ -1,5 +1,25 @@
 # Changelog
 
+## Genesis Beta 1.1, Mastery Engine : Genesis 1.0, Ember 1.1 (4 December 2026)
+
+**Genesis Beta 1.1**
+- New **Mastery Engine** (off by default): a [Mastery] section on character cards with Skills, Magic, Powers and Abilities, each with its own switch on the "Genesis Engine" card. `/track Name | skill+ | lockpicking (skilled)`, `magic+`, `power+`, `ability+`, and `-` to remove. A new level replaces the old one. `ability` goes to the Forge Engine when the name is a special item.
+- **Fuller character cards:** blank Location, Outfit, Equipment, Mood and Relationships show "not yet known" until the AI fills them in with something believable. Relationships start with ties between characters; the player is added once they have met. Injuries show "none" when nobody is hurt. A creator's own "none" is kept on purpose, and `/track Name | gear | none` sets one by hand. After 3 tries a blank shows "none".
+- While characters still have blanks, updates come at half the usual interval and cover one side engine instead of two, so the AI has room for the status.
+- New **"Genesis Commands"** card: every command grouped by engine, switched-off engines marked "(off)". Its keys never match the story. It is remade if deleted. Add-ons can add their own section (`state.genesisCommands`).
+
+**Mastery Engine : Genesis 1.0** (new standalone): Genesis Core + the Mastery Engine, switched on by default.
+
+**Ember Engine 1.1**
+- **Experience** (first time, some, experienced) on every heart. A character's card sets it (an `Experience:` line or plain hints such as "has never let anyone close"); otherwise it is rolled once, shaped by nature (`Random experience: on`). It stays hidden until the story reveals it. The AI's tags can confirm it, or move it one step forward after a burning moment, but never overrule a hidden value or move it back. First-timers get a pacing note.
+- **Heat:** tease, steamy (default) or explicit, set on the "Ember Engine" card or with `/ember heat | explicit`. Applies once both characters have clearly agreed. The status line confirms it.
+- New commands: `/ember Name | field | value` (experience, limit+, curious+, secret+, nature, spark).
+- Ember's section on the Genesis Commands card.
+- Fixes: a short and a full name ("Nico" / "Nico Ferraro") are one heart; a character whose card gives an adult age can get a heart; the heart summary now comes before the update task so the AI no longer copies it.
+- Rated Unrated on AI Dungeon (because of the explicit Heat setting).
+
+**The Omertà Academy:** both versions now run Genesis Beta 1.1 and Ember 1.1 with Heat set to explicit. Nico's card fixes him/her as a first-timer; everyone else is rolled.
+
 ## Example: The Omertà Academy (December 2026)
 
 - Added `examples/omerta-academy/`: an Unrated (18+) mafia romance built on Genesis Beta + Ember Engine, in two versions (The Heiresses and The Heirs). Each has 36 importable story cards and its plot text.

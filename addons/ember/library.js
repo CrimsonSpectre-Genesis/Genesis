@@ -1,5 +1,8 @@
 /* ==================================================================
-   EMBER ENGINE 1.0  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.1  -  a Genesis support script (add-on)
+   1.1: Experience (first time / some / experienced), Heat (tease /
+   steamy / explicit), /ember commands, and Ember's own section on
+   the "Genesis Commands" card (Genesis Beta 1.1 or later).
    Follows romance and chemistry between ADULT characters (18+).
    For scenarios rated Mature or Unrated only.
 
@@ -27,7 +30,19 @@
      romances and keep secret affairs.
    - About every 8 turns while romance is in the story, on a Continue,
      Ember spends one hidden turn updating the hearts (shows nothing).
-   - Type /ember to update the hearts now.
+   - Experience: each heart is a first-timer, has some experience, or
+     is experienced. A character's card or the story can set it;
+     otherwise Ember rolls it once, shaped by their nature (turn that
+     off with "Random experience: off"). It stays hidden until the
+     story reveals it, and it only ever moves forward.
+   - Heat: how far intimate scenes go, once both characters clearly
+     agree: tease (fade to black), steamy (sensual, not graphic) or
+     explicit (full detail). Set it on the "Ember Engine" card.
+   - Commands:
+       /ember                                update the hearts now
+       /ember heat | explicit                tease, steamy or explicit
+       /ember Mara | experience | first time first time, some, experienced
+       /ember Mara | limit+ | being watched  (also curious+, secret+, nature, spark)
    - Mishaps (optional): at the most heated moments, something
      awkward and funny may get in the way.
 
@@ -52,7 +67,8 @@ const Ember = (() => {
     mishapEvery: 4,      // Mishaps: roll every 4 turns...
     mishapChance: 0.20,  // ...with a 20% chance...
     mishapCooldown: 15,  // ...and at most once every 15 turns
-    maxNoteHearts: 3
+    maxNoteHearts: 3,
+    heat: "steamy"       // tease, steamy or explicit (the "Ember Engine" card can change it)
   };
 
   const GEAR = "\u2699";
@@ -129,8 +145,10 @@ const Ember = (() => {
   const genesisPresent = () => storyCards.some(c => c && GENESIS_KEYS.some(k => (c.keys || "").includes(k)));
   function charCard(name) {
     const n = lc(name);
+    if (!n) return null;
     return storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && lc(c.title) === n) ||
-           storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && (c.keys || "").split(",").map(lc).includes(n));
+           storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && (c.keys || "").split(",").map(lc).includes(n)) ||
+           storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && lc(c.title).split(/\s+/)[0] === n && n.length > 2);
   }
   function playerName() {
     const sc = storyCards.find(c => c && lc(c.title) === "current scene");
@@ -160,6 +178,8 @@ const Ember = (() => {
       "Ember Engine: " + (S.on ? "on" : "off") + "\nTracks attraction, closeness, spark, curiosities and limits for adult characters in a romance.\n\n" +
       "Mature rating confirmed: " + (S.mature ? "yes" : "no") + "\nChange to yes only if this scenario is rated Mature or Unrated and every player is 18 or older. Ember stays asleep until this says yes.\n\n" +
       "Mishaps: " + (S.mishaps ? "on" : "off") + "\nNow and then, at the most heated moment, something awkward and funny gets in the way.\n\n" +
+      "Heat: " + S.heat + "\nHow far intimate scenes go once both characters clearly agree: tease (flirting and tension, scenes fade to black), steamy (sensual, not graphic) or explicit (written in full detail).\n\n" +
+      "Random experience: " + (S.randomExp ? "on" : "off") + "\nWhen nothing in the story or a character's card says how experienced someone is, Ember rolls it once, shaped by their nature, and keeps it hidden until the story reveals it.\n\n" +
       "Status: " + status;
     if (card.entry !== e) card.entry = e;
   }
@@ -174,6 +194,67 @@ const Ember = (() => {
     if (/cool|cold|none|low|calm|faded/.test(s)) return "cool";
     return SPARK.includes(s) ? s : "";
   };
+  /* ---------------- experience ---------------- */
+  const EXP = ["first time", "some", "experienced"];
+  const normExp = v => {
+    const s = lc(v);
+    if (/first|virgin|never|none|no experience|inexperienced|untouched|innocent/.test(s)) return "first time";
+    if (/^(some|a little|a bit|little|limited|moderate|a few)/.test(s) || /\bsome\b/.test(s)) return "some";
+    if (/experienced|seasoned|expert|plenty|lots|very|many|worldly/.test(s)) return "experienced";
+    return "";
+  };
+  // a character's own card can say it: a line "Experience: first time", or plain hints in the description
+  const EXP_HINTS = [
+    ["first time", /\b(virgin|never been (kissed|touched)|has never (been with|slept with|had a lover|let anyone (close|touch))|never let anyone (close|touch)|untouched|inexperienced)\b/i],
+    ["experienced", /\b(experienced lover|many lovers|string of lovers|seasoned (lover|seducer|charmer)|notorious (flirt|seducer|heartbreaker)|heartbreaker|womani[sz]er|man-?eater)\b/i],
+    ["some", /\b(a few (past )?lovers|one past lover|had (a|one) (past )?lover|one past love)\b/i]
+  ];
+  function expFromCard(name) {
+    const c = charCard(name);
+    if (!c) return "";
+    const line = /^\s*Experience\s*:\s*(.+)$/mi.exec(c.entry || "");
+    if (line) return normExp(line[1]);
+    for (const [v, re] of EXP_HINTS) if (re.test(c.entry || "")) return v;
+    return "";
+  }
+  // rolled once, shaped by nature: shy or loyal hearts lean inexperienced, scandalous ones experienced
+  function rollExp(nature) {
+    const n = lc(nature);
+    const w = /shy|loyal|innocent|sheltered|timid|reserved|romantic|naive|prim|devout|proper|sweet|bookish|awkward/.test(n) ? [0.55, 0.35, 0.10]
+      : /bold|flirt|free|scandal|insatiable|seduct|wild|playful|confident|charming|wanton|daring|reckless/.test(n) ? [0.10, 0.35, 0.55]
+      : [0.30, 0.45, 0.25];
+    const r = Math.random();
+    return r < w[0] ? "first time" : r < w[0] + w[1] ? "some" : "experienced";
+  }
+  // fixed by a card or the story; otherwise rolled (if allowed). Never moves backward.
+  function settleExp(h, S) {
+    const fromCard = expFromCard(h.name);
+    // the card wins over a hidden guess (once), never over what the story or the player has revealed
+    if (fromCard && h.expHidden && h.exp !== fromCard && !h.cardApplied) { h.exp = fromCard; h.expFixed = true; }
+    if (fromCard) h.cardApplied = true;
+    if (!h.exp && S && S.randomExp && (h.nature || turn() - (h.born || 0) >= CFG.every)) { h.exp = rollExp(h.nature); h.expHidden = true; }
+  }
+  // The AI tends to guess, so its tags are trusted only a little:
+  //  - nothing known yet: its answer is kept, but stays hidden
+  //  - the same as what Ember knows: the story has shown it, so it is revealed
+  //  - one step further, after a burning moment: the story moved it forward
+  //  - anything else is ignored (it never moves backward)
+  function setExp(h, v, how) {                 // how: "story", "player"
+    const x = normExp(v);
+    if (!x) return;
+    if (how === "player") { h.exp = x; h.expFixed = true; h.expHidden = false; return; }
+    if (!h.exp) { h.exp = x; h.expFixed = true; h.expHidden = true; return; }
+    if (x === h.exp) { h.expHidden = false; return; }
+    if (EXP.indexOf(x) === EXP.indexOf(h.exp) + 1 && (h.spark === "burning" || h.wasBurning)) { h.exp = x; h.expFixed = true; h.expHidden = false; }
+  }
+  const expShown = h => !h.exp ? "unknown" : h.expHidden ? "hidden" : h.exp;
+  const HEAT = {
+    tease: "Keep intimacy to flirting, tension and kisses; when things go further, fade to black and pick up afterwards.",
+    steamy: "Intimate scenes are sensual and suggestive, focused on feelings and sensation, without graphic detail.",
+    explicit: "Intimate scenes are written in full, explicit detail."
+  };
+  const normHeat = v => { const s = lc(v); return /tease|mild|soft|fade/.test(s) ? "tease" : /explicit|graphic|full|nsfw|spicy/.test(s) ? "explicit" : /steam|sensual|medium/.test(s) ? "steamy" : ""; };
+
   const H = () => (E().hearts = E().hearts || {});
   const blocked = () => (E().blocked = E().blocked || []);
   const isBlocked = n => blocked().includes(lc(n));
@@ -184,7 +265,9 @@ const Ember = (() => {
     for (const h of Object.values(H())) if (h.romance) delete h.romance[lc(name)];
   }
   function newHeart(name) {
-    return { name: name, nature: "", romance: {}, spark: "cool", sparkTurn: turn(), curious: [], limits: [], secrets: [] };
+    const fromCard = expFromCard(name);          // a character's card decides before any AI guess
+    return { name: name, nature: "", romance: {}, spark: "cool", sparkTurn: turn(), curious: [], limits: [], secrets: [],
+      exp: fromCard, expFixed: !!fromCard, expHidden: true, cardApplied: !!fromCard, born: turn() };
   }
   const romanceText = h => Object.keys(h.romance || {}).map(k => h.romance[k].who + " (" + h.romance[k].how + ")").join("; ");
   function heartsEntry() {
@@ -194,6 +277,7 @@ const Ember = (() => {
     for (const h of list) {
       e += "\n\n" + h.name +
         "\nNature: " + (h.nature || "unknown") +
+        "\nExperience: " + expShown(h) +
         "\nRomance: " + (romanceText(h) || "none") +
         "\nSpark: " + (h.spark || "cool") +
         "\nCurious about: " + (h.curious.join(", ") || "none") +
@@ -227,6 +311,10 @@ const Ember = (() => {
       h.curious = listOf(f["curious about"]);
       h.limits = listOf(f.limits);
       h.secrets = listOf(f.secrets);
+      // Experience: "hidden" / "unknown" keep what Ember knows; a new value typed in is the player's choice
+      Object.assign(h, { exp: old ? old.exp : "", expFixed: old ? old.expFixed : false, expHidden: old ? old.expHidden : true, born: old ? old.born : turn() });
+      const ex = lc(f.experience || "");
+      if (ex && !/^(hidden|unknown|\?+)$/.test(ex) && normExp(ex) && (!old || normExp(ex) !== old.exp || old.expHidden)) setExp(h, ex, "player");
       out[lc(name)] = h;
     }
     return out;
@@ -257,18 +345,21 @@ const Ember = (() => {
     spark: "spark", heat: "spark", desire: "spark",
     "curious+": "curious+", curious: "curious+", "fantasy+": "curious+", "wants+": "curious+", "curious-": "curious-",
     "limit+": "limit+", limit: "limit+", "limits+": "limit+", "no+": "limit+", "limit-": "limit-", "limits-": "limit-",
-    "secret+": "secret+", secret: "secret+", "secret-": "secret-"
+    "secret+": "secret+", secret: "secret+", "secret-": "secret-",
+    experience: "experience", exp: "experience", experienced: "experience"
   };
   const addTo = (list, v) => { for (const x of listOf(v)) if (!list.some(y => lc(y) === lc(x))) list.push(x); };
   const dropFrom = (list, v) => { const d = listOf(v).map(lc); return list.filter(x => !d.includes(lc(x))); };
 
-  function applyTags(text) {
+  function applyTags(text, typed) {
     const tags = [];
     text.replace(TAG, (_, n, f, v) => { tags.push({ n: n.trim(), f: FIELD[lc(f)] || "", v: v.trim() }); return ""; });
+    // "Nico" and "Nico Ferraro" are one person: use the name on their story card
     if (!tags.length) for (const l of text.split("\n")) {   // the AI left out the << >> marks
       const m = /^\s*(?:<<)?\s*([^|<>\n]{1,40}?)\s*\|\s*([^|<>\n]{1,20}?)\s*\|\s*([^<>\n]+?)\s*(?:>>)?\s*$/.exec(l);
       if (m) tags.push({ n: m[1].trim(), f: FIELD[lc(m[2])] || "", v: m[3].trim() });
     }
+    for (const t of tags) { if (isYou(t.n)) continue; const c = charCard(t.n); if (c) t.n = c.title; }
     const adults = (E().adults = E().adults || []);
     // ages first: they decide who may have a heart
     for (const t of tags.filter(t => t.f === "age")) {
@@ -278,18 +369,22 @@ const Ember = (() => {
       else if (a === true && !adults.includes(lc(t.n))) adults.push(lc(t.n));
     }
     let n = 0;
+    tags.sort((a, b) => (a.f === "experience") - (b.f === "experience"));   // experience last, after spark
     for (const t of tags) {
-      if (!t.f || t.f === "age" || isYou(t.n) || isBlocked(t.n)) continue;
+      if (!t.f || t.f === "age" || isYou(t.n) || isBlocked(t.n)) { if (typed && t.f && isBlocked(t.n)) log("Ember: " + t.n + " is under 18 and never part of romance"); continue; }
       const card = charCard(t.n);
       if (card && looksMinor(card.entry)) { block(t.n); continue; }
       let h = H()[lc(t.n)];
       if (!h) {
-        if (!adults.includes(lc(t.n))) continue;            // never a heart without a clear adult age
+        // never a heart without a clear adult age (typed by the player: the character's card may show it)
+        // (or their story card plainly gives an adult age)
+        const cardAge = card ? youngestAge(card.entry) : null;
+        if (!adults.includes(lc(t.n)) && !(cardAge !== null && cardAge >= 18)) continue;
         h = H()[lc(t.n)] = newHeart(card ? card.title : t.n);
       }
       n++;
       if (t.f === "nature") h.nature = t.v;
-      else if (t.f === "spark") { const s = normSpark(t.v); if (s) { h.spark = s; h.sparkTurn = turn(); } }
+      else if (t.f === "spark") { const s = normSpark(t.v); if (s) { h.spark = s; h.sparkTurn = turn(); if (s === "burning") h.wasBurning = true; } }
       else if (t.f === "romance") {
         const m = /^(.+?)\s*[:\-\u2013]\s*(.+)$/.exec(t.v);
         const who = m ? m[1].trim() : t.v, how = m ? m[2].trim() : "";
@@ -305,6 +400,7 @@ const Ember = (() => {
       else if (t.f === "limit-") h.limits = dropFrom(h.limits, t.v);
       else if (t.f === "secret+") addTo(h.secrets, t.v);
       else if (t.f === "secret-") h.secrets = dropFrom(h.secrets, t.v);
+      else if (t.f === "experience") setExp(h, t.v, typed ? "player" : "story");
     }
     log("Ember: " + tags.length + " tag(s), " + n + " applied" + (tags.length ? "" : ". The AI wrote: " + text.slice(0, 300)));
     return tags.length;
@@ -313,7 +409,8 @@ const Ember = (() => {
   /* ---------------- when to update ---------------- */
   const CUES = /\b(kiss(es|ed|ing)?|flirt\w*|lover|lovers|romance|romantic|dating|blush\w*|caress\w*|embrace\w*|seduc\w*|desire[sd]?|longing|crush|darling|sweetheart|beloved|passion\w*|intimate|intimacy|in love|attracted|attraction|aroused|undress\w*|bedroom|lips)\b/i;
   function presentHearts(recent) {
-    return Object.values(H()).filter(h => hasName(recent, h.name)).slice(0, CFG.maxNoteHearts);
+    const names = h => { const c = charCard(h.name); return [h.name, h.name.split(/\s+/)[0]].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
+    return Object.values(H()).filter(h => names(h).some(n => hasName(recent, n))).slice(0, CFG.maxNoteHearts);
   }
 
   /* ---------------- status ---------------- */
@@ -324,21 +421,36 @@ const Ember = (() => {
     if (!S.mature) return { awake: false, why: "Asleep: confirm the Mature rating first." };
     if (E().orderWarning) return { awake: true, why: "Awake, but please move Ember below Genesis in the Scripts run order." };
     const n = Object.keys(H()).length;
-    return { awake: true, why: "Awake: " + (n ? n + " heart" + (n > 1 ? "s" : "") + " tracked." : "watching for romance.") };
+    return { awake: true, why: "Awake: " + (n ? n + " heart" + (n > 1 ? "s" : "") + " tracked." : "watching for romance.") + " Heat: " + S.heat + "." };
   }
   function settings() {
     const card = makeCard(SWITCH, "Ember Engine");
     const S = {
       on: card ? readOnOff(card.entry, "Ember Engine", false) : false,
       mature: card ? readOnOff(card.entry, "Mature rating confirmed", false) : false,
-      mishaps: card ? readOnOff(card.entry, "Mishaps", false) : false
+      mishaps: card ? readOnOff(card.entry, "Mishaps", false) : false,
+      randomExp: card ? readOnOff(card.entry, "Random experience", true) : true,
+      heat: CFG.heat
     };
+    const hm = card && /^\s*Heat\s*:\s*([^\n]+)$/mi.exec(card.entry || "");
+    if (hm && normHeat(hm[1])) S.heat = normHeat(hm[1]);
+    if (E().heatSet) { S.heat = E().heatSet; E().heatSet = ""; }       // /ember heat | explicit
     // the player character is checked every time
     const p = playerName();
     const pc = p ? charCard(p) : null;
     E().playerMinorCard = !!(pc && looksMinor(pc.entry));
     const st = status(S);
     if (card) writeSwitch(card, S, st.why);
+    // Ember's own section on Genesis Beta's "Genesis Commands" card (1.1 or later)
+    state.genesisCommands = state.genesisCommands || {};
+    state.genesisCommands.ember = { title: "Ember Engine", on: st.awake, lines: [
+      "/ember - update the hearts now (then press Continue)",
+      "/ember heat | explicit - tease, steamy or explicit (now: " + S.heat + ")",
+      "/ember Mara | experience | first time - first time, some or experienced",
+      "/ember Mara | limit+ | being watched   /ember Mara | limit- | being watched",
+      "/ember Mara | curious+ | a midnight swim   /ember Mara | secret+ | sees the blacksmith",
+      "/ember Mara | nature | shy   /ember Mara | spark | warm",
+      "Settings (on, Mature rating, Mishaps, Heat, Random experience) are on the \"Ember Engine\" card." ] };
     return { S: S, awake: st.awake };
   }
 
@@ -346,11 +458,24 @@ const Ember = (() => {
   function Input(text) {
     try {
       E().typed = true;
+      // /ember heat | explicit     /ember Mara | experience | first time
+      const typedTags = [];
+      let cmd = false;
+      text = text.replace(/\/ember\s+([^|\n\/]+?)\s*\|\s*([^|\n\/]+?)(?:\s*\|\s*([^\n\/]+?))?\s*(?=\/ember|\n|$)/gi, (all, a, b, c) => {
+        if (c === undefined && /^heat$/i.test(a.trim())) { const h = normHeat(b); if (h) E().heatSet = h; }
+        else if (c !== undefined) typedTags.push("<<" + a.trim() + "|" + b.trim() + "|" + c.trim() + ">>");
+        cmd = true;
+        return "";
+      });
+      if (typedTags.length) { applyTags(typedTags.join("\n"), true); syncHeartsCard(); }
+      if (E().heatSet || typedTags.length) settings();
       if (/\/ember\b/i.test(text)) {
         E().force = true;
         text = text.replace(/\/ember\b/gi, "");
         if (/^\s*(>\s*you(\s+say)?)?[\s"\u201C\u201D.,]*$/i.test(text)) return { text: ZW };
       }
+      // only commands were typed: send an invisible character so the story simply continues
+      if (cmd && /^\s*(>\s*you(\s+say)?)?[\s"\u201C\u201D.,]*$/i.test(text)) return { text: ZW };
       return { text: text };
     } catch (e) { log("Ember input error: " + e); return { text: text }; }
   }
@@ -360,6 +485,8 @@ const Ember = (() => {
       const { S, awake } = settings();
       E().emberTurn = false;
       if (!awake) return { text: text };
+      syncHeartsCard();
+      for (const h of Object.values(H())) settleExp(h, S);
       syncHeartsCard();
       const t = turn();
       const tail = text.slice(-4000);
@@ -376,15 +503,17 @@ const Ember = (() => {
         E().force = false;
         E().emberTurn = true;
         const known = Object.values(H()).slice(0, 6).map(h => h.name + ": " + (h.nature || "?") + (romanceText(h) ? "; " + romanceText(h) : "") + "; spark " + h.spark).join(" / ");
-        const task = "[HEART UPDATE - not part of the story. Using the story above, write one tag per line in the format <<Name|field|value>> " +
+        const task = (known ? "[Ember notes so far: " + known + "]\n" : "") +
+          "[HEART UPDATE - not part of the story. Using the story above, write one tag per line in the format <<Name|field|value>> " +
           "for each adult character (18 or older) who is in a romance or flirtation, or who clearly desires someone. Fields: " +
           "NAME|age|NUMBER or adult, " +
           "NAME|nature|ONE OR TWO WORDS (for example shy, romantic, loyal, flirtatious, bold, free-spirited, scandalous, insatiable), " +
           "NAME|romance|OTHER NAME: STAGE, FEELING (stage: strangers, flirting, dating, lovers, exes; feeling: curious, drawn, smitten, in love, cooling), " +
           "NAME|spark|cool, warm, heated or burning (how heated things are right now), " +
-          "NAME|curious+|SOMETHING THEY SAID THEY WANT TO TRY, NAME|limit+|SOMETHING THEY REFUSED, NAME|secret+|A HIDDEN AFFAIR, RIVAL LOVER OR DESIRE. " +
-          "Use You for the player. A character may have several romances. For anyone under 18 write only NAME|age|NUMBER. Only tags, no story.]\n" +
-          (known ? "Known: " + known + "\n" : "");
+          "NAME|curious+|SOMETHING THEY SAID THEY WANT TO TRY, NAME|limit+|SOMETHING THEY REFUSED, NAME|secret+|A HIDDEN AFFAIR, RIVAL LOVER OR DESIRE, " +
+          "NAME|experience|first time, some or experienced (ONLY if the story itself has plainly said or shown how experienced they are; never guess). " +
+          "Use You for the player. A character may have several romances. For anyone under 18 write only NAME|age|NUMBER. " +
+          "Only tags, one per line, each exactly like <<Nico|spark|warm>> . No story, no summaries.]\n";
         E().primer = "<<";
         return { text: text.replace(/\s+$/, "") + "\n\n" + task + E().primer };
       }
@@ -401,9 +530,15 @@ const Ember = (() => {
           if (h.curious.length) s += "; open to: " + h.curious.join(", ");
           if (h.limits.length) s += "; firm limits: " + h.limits.join(", ");
           if (h.secrets.length) s += "; secret: " + h.secrets.join(", ");
+          if (h.exp) s += "; " + (h.exp === "first time" ? "has never been intimate with anyone: nervous, takes it at their own pace and needs reassurance; their first time is a big moment"
+            : h.exp === "some" ? "has some experience" : "is very experienced and confident") +
+            (h.expHidden ? " (keep this hidden: let it show only through how they act, never state it outright unless they choose to tell)" : "");
           notes.push(s + ".");
         }
         notes.push("Romance is between adults only. Each character acts on their nature: a shy or loyal one hesitates; a free-spirited or scandalous one flirts openly, may juggle several lovers, keeps affairs secret and causes jealousy or gossip. Things go further only with clear agreement in the story, never past a limit.");
+        // Heat: how far intimate scenes go, once things are heated and both have clearly agreed
+        if (here.some(h => h.spark === "heated" || h.spark === "burning") || /\b(undress\w*|bedroom|intimate|intimacy|aroused)\b/i.test(recent))
+          notes.push("Heat " + S.heat + ": when both characters have clearly agreed to be intimate, " + HEAT[S.heat].charAt(0).toLowerCase() + HEAT[S.heat].slice(1));
       }
       // Mishaps: an awkward, funny interruption at the peak of a heated moment
       if (S.mishaps && here.some(h => h.spark === "burning") && t - (E().lastRoll || 0) >= CFG.mishapEvery &&

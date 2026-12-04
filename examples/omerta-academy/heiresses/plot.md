@@ -9,7 +9,7 @@ Then the island rises out of it: sheer cliffs, a stone harbour lit by lanterns, 
 
 A woman is waiting at the end of the jetty. Tall, broad-shouldered, black suit, a thin scar through one eyebrow and an earpiece in one ear. She doesn't offer to take your bag.
 
-"Nico Ferraro," she says. "Morelli Family. You're the ward." Her eyes move over you once, slowly, like he's checking you for weapons. "Stay close to me. On this island, people smile at you right before they take something."
+"Nico Ferraro," she says. "Morelli Family. You're the ward." Her eyes move over you once, slowly, like she's checking you for weapons. "Stay close to me. On this island, people smile at you right before they take something."
 
 She leads you up the harbour steps. Students are watching from the terraces: young men and women in tailored uniforms, every one of them dangerous in a way you can feel. A woman in a crimson jacket lowers a closed fan and studies you like a purchase. A copper-haired woman on the Docks wall whistles. Somewhere above you, someone laughs in Russian.
 
