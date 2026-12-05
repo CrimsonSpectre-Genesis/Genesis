@@ -395,6 +395,8 @@ const WorldRoulette = (() => {
        arrivalNote(r)            text that replaces the usual arrival note
        arrivalLine(r)            one more line at the very end of the arrival turn's context,
                                  or { replace: "..." } to use instead of the usual "who came along" line
+       endLine(r, turn)          a line at the very end of the context on any story turn
+       output(text, r)           the AI's story text (read only)
      Errors in an extra are logged and ignored. */
   function X(name) {
     try {
@@ -495,6 +497,8 @@ const WorldRoulette = (() => {
         text = text.replace(/\s+$/, "") + "\n" + line + "\n";
         if (typeof extra === "string" && extra) text = text.replace(/\s+$/, "") + "\n" + extra + "\n";
       }
+      const endLine = X("endLine", r, t);
+      if (typeof endLine === "string" && endLine) text = text.replace(/\s+$/, "") + "\n" + endLine + "\n";
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
       return { text: text };
@@ -524,6 +528,7 @@ const WorldRoulette = (() => {
       // (Unstable: the Auditors appear; Critical: they come closer or try a lure)
       const shown = r.showStage === 4 ? /\b(lure|lures|lured|prox(y|ies)|closer|closing in|approach|step(s|ped)? (forward|closer))/i : /auditor|gr[ae]y[- ]coat|ledger/i;
       if (r.showStage !== undefined && shown.test(text || "")) r.showStage = undefined;
+      X("output", text, r);
     } catch (e) { log("World Roulette output error: " + e); }
     return { text: text };
   }

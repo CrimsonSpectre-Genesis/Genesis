@@ -258,10 +258,13 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
     nextWorld: r => ({ world: "Testland", idea: "a test world", info: { name: "Testland", tech: "none", money: "beans", rulers: "nobody", catalogue: "a slate" }, skipFamiliar: ["Lyra"] }),
     travellers: (list, r) => list.concat(["Elena"]),
     afterJump: r => { r.extraRan = true; },
-    arrivalLine: r => "[EXTRA LINE]"
+    arrivalLine: r => "[EXTRA LINE]",
+    endLine: (r, t) => r.world === "Testland" && !r.seenOut ? "[END LINE]" : null,
+    output: (text, r) => { if (/Tilly/.test(text)) r.seenOut = true; }
   };`, y);
   let rj; for (let i = 0; i < 6; i++) { const r = turn(y, "> wait"); if (/a test world/.test(r.c)) { rj = r; break; } }
   ok(rj && R(y).world === "Testland" && R(y).extraRan && /\[EXTRA LINE\]\s*$/.test(rj.c), "extras: chosen world, afterJump and an extra arrival line");
+  ok(R(y).seenOut === true, "extras: output hook sees the story");
   ok(R(y).travellers.includes("Elena") && /Party: [^\n]*Elena/.test(card(y, "Current Scene").entry), "extras: travellers adjusted");
   ok(R(y).needInfo === false && /Name: Testland/.test(card(y, "Current World").entry) && /The Catalogue here: a slate/.test(card(y, "Current World").entry), "extras: world details given, so no hidden world-details turn");
   turn(y, "> Lyra waves.");
