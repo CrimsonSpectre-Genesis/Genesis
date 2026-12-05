@@ -31,10 +31,10 @@ function turn(x, input, reply) {
   const O = t => x.W.Output(x.ember ? x.E.Output(x.GO(t).text).text : x.GO(t).text).text;
   if (input !== null) I(input);
   const c = C("Plot...\n" + story + "\n> " + (input || ""));
-  const g = /\[TRACKER UPDATE/.test(c), e = /\[HEART UPDATE/.test(c);
-  const o = O(reply !== undefined ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : "Tilly sighs.");
+  const g = /\[TRACKER UPDATE/.test(c), e = /\[HEART UPDATE/.test(c), w = /\[WORLD UPDATE/.test(c);
+  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##" : "Tilly sighs.");
   x.history.push({ text: o });
-  return { c, o, hidden: g || e, g, e };
+  return { c, o, hidden: g || e || w, g, e, w };
 }
 const R = x => x.state.roulette;
 const card = (x, t) => x.storyCards.find(c => c.title === t);
@@ -42,7 +42,7 @@ const toll = c => (c.match(/toll (\d) of 3/) || [])[1];
 
 // 1. starts at Peak: tolls 1, 2, 3, then the jump on the 4th story turn
 let x = world(), log = [];
-for (let i = 0; i < 6; i++) { const r = turn(x, "> You look around."); log.push(r.hidden ? "H" : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
+for (let i = 0; i < 6; i++) { const r = turn(x, "> You look around."); log.push(r.hidden ? (r.w ? "W" : "H") : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
 console.log("  turns: " + log.join(" "));
 ok(log.filter(v => v !== "H").slice(0, 4).join("") === "123J", "toll 1, 2, 3, then the jump");
 ok(R(x).world !== "The Kingdom of Ever-After" && R(x).stage === 0 && R(x).visited.includes("The Kingdom of Ever-After"), "new world at Calm; Ever-After in Worlds visited: " + R(x).world);
@@ -122,5 +122,35 @@ x = world(); turn(x, "> hi");
 const t0 = R(x).tolls; x.W.Context(x.GC("Plot...\n> again").text);
 ok(R(x).tolls === t0, "Retry does not toll again");
 ok(!x.logs.some(l => /error/i.test(l)), "no errors " + x.logs.filter(l => /error/i.test(l)).join("|"));
+// 8. World Roulette 1.1: the "Current World" card
+x = world(); let seq8 = [];
+for (let i = 0; i < 8; i++) { const r = turn(x, null); seq8.push(r.w ? "W" : r.hidden ? "H" : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
+console.log("  turns: " + seq8.join(" "));
+const wcard = card(x, "Current World");
+ok(seq8.includes("W") && seq8.indexOf("W") > seq8.indexOf("J"), "one hidden world-details turn after the jump");
+ok(!/[HW][HW]/.test(seq8.join("")), "never two hidden turns in a row");
+ok(wcard && wcard.type === "lore" && /Name: Gearholm/.test(wcard.entry) && /Technology and magic: steam engines, no magic/.test(wcard.entry) && /Money: brass cogs/.test(wcard.entry) && /Who's in charge: the Guild of Gears/.test(wcard.entry), "Current World card filled in");
+ok(wcard && /^Gearholm, this world, here$/.test(wcard.keys), "card keys: the world's name, this world, here");
+ok(seq8.filter(v => v === "W").length === 1, "only one world-details turn per world");
+const rn8 = turn(x, "> You look around.");
+ok(rn8.c.includes("This world: Gearholm, ") && rn8.c.includes("Money: brass cogs") && rn8.c.includes("except what the shop sells"), "the note names the world, its money, and 'nothing from other worlds'");
+{ let re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); while (re.hidden) re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); }
+ok(/Familiar Names spotted: Elara/.test(card(x, "Current World").entry), "Familiar Names spotted: Elara");
+ok(!/##/.test(x.history[x.history.length - 1].text), "stray tags removed from the story");
+// typed turns never take the world-details turn
+x = world(); for (let i = 0; i < 3; i++) turn(x, "> wait"); const rj = turn(x, "> wait");
+const rt = turn(x, "> You open the shop."); ok(!rt.w, "a typed turn is never the world-details turn");
+// the author's starting card is read and kept
+x = world(); x.storyCards.push({ title: "Current World", type: "lore", keys: "Ever-After, this world, here", entry: "[Current World]\nName: the Kingdom of Ever-After\nIdea: a fairy-tale kingdom where every story lives side by side\nTechnology and magic: fairy-tale magic, no technology except the shop's goods\nMoney: gold coins (now worthless)\nWho's in charge: nobody right now\nDisruption: Peak\nFamiliar Names spotted: none yet" });
+const r9 = turn(x, "> hi");
+ok(r9.c.includes("This world: the Kingdom of Ever-After") && r9.c.includes("Money: gold coins"), "author's Current World card read at the start");
+ok(!r9.w, "no world-details turn for the starting world");
+// with Ember: Genesis, Ember, World Roulette never take hidden turns back to back
+x = world(true); turn(x, "> hi"); { const s2 = card(x, "Ember Engine"); s2.entry = s2.entry.replace("Ember Engine: off", "Ember Engine: on").replace("confirmed: no", "confirmed: yes"); }
+let seq9 = ""; for (let i = 0; i < 40; i++) { const r = turn(x, null); seq9 += r.w ? "W" : r.g ? "G" : r.e ? "E" : "."; }
+console.log("  with Ember: " + seq9);
+ok(/W/.test(seq9) && !/[GEW][GEW]/.test(seq9), "Genesis, Ember and World Roulette never back to back");
+ok(!x.logs.some(l => /error/i.test(l)), "no errors " + x.logs.filter(l => /error/i.test(l)).join("|"));
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

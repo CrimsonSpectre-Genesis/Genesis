@@ -1,5 +1,9 @@
 /* ==================================================================
-   WORLD ROULETTE 1.0  -  a Genesis support script (add-on)
+   WORLD ROULETTE 1.1  -  a Genesis support script (add-on)
+   1.1: a "Current World" lore card (name, idea, technology and magic,
+   money, who's in charge, Disruption, Familiar Names spotted). On the
+   first Continue after a jump, World Roulette uses one hidden turn to
+   have the AI fill it in (never right after another hidden turn).
    Made for "The Emporium Between Worlds".
 
    Tracks how much the player's shop has disrupted the current world,
@@ -48,6 +52,10 @@ const WorldRoulette = (() => {
 
   const GEAR = "⚙";
   const CARD = { title: "World Roulette", type: "settings", keys: GEAR + "world-roulette" + GEAR };
+  const WCARD = { title: "Current World", type: "lore", head: "[Current World]" };
+  const FAMILIAR = ["Elara", "Aldric", "Lyra", "Kael", "Seraphina", "Auremere", "Whispering Woods", "Rusty Tankard"];
+  const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"]];
+  const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells.";
   const STAGES = ["Calm", "Noticed", "Stirring", "Unstable", "Critical", "Peak"];
   const ZW = "​";
 
@@ -187,6 +195,8 @@ const WorldRoulette = (() => {
     r.ideaWorld = seed[0];
     r.arrivalTurn = turn();
     r.force = false;
+    r.info = { idea: seed[1] };
+    r.needInfo = true; r.infoTries = 0;
     setStage(0);
     // Genesis's "Current Scene": the player is back in the shop, and nobody from the old world came along
     const scene = storyCards.find(c => c && lc(c.title) === "current scene");
@@ -196,6 +206,57 @@ const WorldRoulette = (() => {
     log("World Roulette: jump from " + r.prevWorld + " to " + r.world);
   }
 
+  /* ---------------- the "Current World" card ---------------- */
+  const W = () => { const r = R(); return (r.info = r.info || {}); };
+  function findWorldCard() { return storyCards.find(c => c && lc(c.title) === lc(WCARD.title)); }
+  function readWorldCard() {             // an author-made card (the scenario ships one for Ever-After), or the player's edits
+    const c = findWorldCard();
+    if (!c) return;
+    const w = W(), e = c.entry || "";
+    for (const [k, label] of INFO) { const v = field(e, label); if (v && !/^(unknown|not yet known)/i.test(v)) w[k] = v; }
+    const idea = field(e, "Idea"); if (idea && !/^unknown/i.test(idea)) w.idea = idea;
+    const fam = field(e, "Familiar Names spotted");
+    if (fam && !/^none/i.test(fam)) w.familiar = fam.split(/\s*,\s*/).filter(Boolean);
+  }
+  function worldText() {
+    const r = R(), w = W();
+    return WCARD.head +
+      "\nName: " + (w.name || "unknown (not named yet)") +
+      "\nIdea: " + (w.idea || r.arrivalIdea || r.world || "unknown") +
+      "\nTechnology and magic: " + (w.tech || "not yet known") +
+      "\nMoney: " + (w.money || "not yet known") +
+      "\nWho's in charge: " + (w.rulers || "not yet known") +
+      "\nDisruption: " + STAGES[r.stage] +
+      "\nFamiliar Names spotted: " + ((w.familiar || []).join(", ") || "none yet") +
+      "\n" + ONLY_HERE;
+  }
+  function writeWorldCard() {
+    const r = R(), w = W();
+    let c = findWorldCard();
+    if (!c) { addStoryCard("this world, here", "", WCARD.type); c = storyCards.find(x => x && x.keys === "this world, here" && !x.entry); if (!c) return; }
+    c.title = WCARD.title; c.type = WCARD.type;
+    const names = [w.name, "this world", "here"].filter(Boolean).map(s => s.replace(/,/g, " "));
+    c.keys = names.join(", ");
+    // keep anything Genesis or the player added below our block
+    const e = c.entry || "", j = e.indexOf(ONLY_HERE);
+    const rest = e.includes(WCARD.head) && j >= 0 ? e.slice(j + ONLY_HERE.length) : "";
+    const text = worldText() + (rest ? "\n\n" + rest.trim() : "");
+    if (c.entry !== text) c.entry = text;
+    r.worldWritten = c.entry;
+  }
+  function spotFamiliar(text) {
+    const w = W(); w.familiar = w.familiar || [];
+    for (const n of FAMILIAR) if (new RegExp("\\b" + esc(n) + "\\b", "i").test(text) && !w.familiar.includes(n)) w.familiar.push(n);
+  }
+  // the hidden "world details" turn
+  const TAG = /##\s*(name|tech|money|rulers)\s*\|\s*([^#\n|]+?)\s*##/gi;
+  function worldTask() {
+    const r = R();
+    return "\n[WORLD UPDATE - not part of the story. Using the story above, describe the world the shop has just arrived in (its idea: " + (r.arrivalIdea || r.world) + "). " +
+      "Write exactly four lines, each like ##field|value## : ##name|the world's or realm's name as the story gave it (invent one that fits if it hasn't)## " +
+      "##tech|what technology and magic exist here, a few words## ##money|the local currency## ##rulers|who's in charge, rulers or factions## . Only the four tags, no story.]\n";
+  }
+
   /* ---------------- notes for the AI ---------------- */
   function stageNote() {
     const r = R();
@@ -203,10 +264,12 @@ const WorldRoulette = (() => {
       return "The Closing Bell has fallen silent. The player and the shop have vanished from " + r.prevWorld +
         " and now arrive in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
         "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. " +
-        "Nobody and nothing sold in the old world came along. Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
+        "Nobody and nothing sold in the old world came along. " + ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
     }
     // the world's idea every turn, so the AI doesn't drift away from it
-    const here = "This world: " + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (r.world || "unknown")) + ". ";
+    const w = W();
+    const here = "This world: " + (w.name ? w.name + ", " : "") + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (w.idea || r.world || "unknown")) + ". " +
+      (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") + ONLY_HERE + " ";
     switch (r.stage) {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
@@ -225,6 +288,7 @@ const WorldRoulette = (() => {
   function Input(text) {
     try {
       const r = R();
+      r.typed = true;                        // the player typed something (Continue never runs the input script)
       let used = false;
       if (/\/bell\b/i.test(text)) { r.force = true; used = true; text = text.replace(/\/bell\b/gi, ""); }
       const m = /\/disruption\s+([a-z]+)/i.exec(text);
@@ -250,6 +314,9 @@ const WorldRoulette = (() => {
       const card = getCard();
       if (card && card.entry !== r.written && !r.dirty) readCard(card);   // first run, or the player edited the card
       r.dirty = false;
+      const wc = findWorldCard();
+      if (!r.worldInit || (wc && wc.entry !== r.worldWritten)) { readWorldCard(); r.worldInit = true; }
+      if (!W().idea && r.world) W().idea = r.world;
       // World Roulette's own section on Genesis's "Genesis Commands" card (Genesis Beta 1.1 or later)
       state.genesisCommands = state.genesisCommands || {};
       state.genesisCommands.worldRoulette = { title: "World Roulette", on: !!r.on, lines: [
@@ -264,6 +331,16 @@ const WorldRoulette = (() => {
 
       const t = turn();
       const newTurn = t !== r.lastTurn;
+      const typed = !!r.typed; r.typed = false;
+      // the first Continue after a jump: one hidden turn to fill in the "Current World" card
+      // (never on a typed turn, never right after another hidden turn, at most twice per world)
+      const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+      const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
+      if ((r.needInfo && newTurn && !typed && !afterHidden && !r.force && r.arrivalTurn !== t && (r.infoTries || 0) < 2) || (r.infoTurn === t && !newTurn)) {
+        r.lastTurn = t; r.infoTurn = t; r.infoNow = true; r.infoTries = (r.infoTries || 0) + (newTurn ? 1 : 0);
+        writeWorldCard();
+        return { text: text.replace(/\s+$/, "") + worldTask() + "##name|" };
+      }
       r.lastTurn = t;
       if (r.force) jump();
       else if (newTurn && r.arrivalTurn !== t) {
@@ -277,6 +354,7 @@ const WorldRoulette = (() => {
       if ((r.stage === 3 || r.stage === 4) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
       if (r.showStage !== undefined && (r.showStage !== r.stage || t > r.showUntil)) r.showStage = undefined;
       writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
+      writeWorldCard();
 
       const note = "\n[World Roulette: " + stageNote() + "]\n";
       const i = text.lastIndexOf("\n");
@@ -291,6 +369,20 @@ const WorldRoulette = (() => {
   function Output(text) {
     try {
       const r = R();
+      // the hidden "world details" turn: read the tags, fill the card, show nothing
+      if (r.infoNow) {
+        r.infoNow = false;
+        const full = "##name|" + (text || "");
+        const w = W(); let got = 0, m;
+        TAG.lastIndex = 0;
+        while ((m = TAG.exec(full))) { const v = m[2].trim(); if (v && !/^(unknown|none|n\/a)$/i.test(v)) { w[lc(m[1])] = v; got++; } }
+        if (w.name) r.needInfo = false;
+        log("World Roulette: world details " + got + " field(s)" + (w.name ? ", " + w.name : ""));
+        writeWorldCard();
+        return { text: ZW };
+      }
+      text = (text || "").replace(/##\s*(name|tech|money|rulers)\s*\|[^#\n]*##/gi, "");   // stray tags in the story
+      if (r.on && text) { const n = (W().familiar || []).length; spotFamiliar(text); if (W().familiar.length > n) writeWorldCard(); }
       // once the story shows the Auditors, stop asking
       // (Unstable: the Auditors appear; Critical: they come closer or try a lure)
       const shown = r.showStage === 4 ? /\b(lure|lures|lured|prox(y|ies)|closer|closing in|approach|step(s|ped)? (forward|closer))/i : /auditor|gr[ae]y[- ]coat|ledger/i;
