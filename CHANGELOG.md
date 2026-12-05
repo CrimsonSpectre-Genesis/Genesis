@@ -6,9 +6,10 @@ The bedroom rule (storyboard board messages 3–5).
 - At the jump, characters inside the player's bedroom travel; everyone else stays in the old world. "In the bedroom" = Genesis's [Status] Location mentions a bedroom / back room / private room / the Bedroom card's keys, or a line in the last 3 story entries puts the character in the bedroom (lines like "refuses to go into the bedroom" don't count). Tilly, Mortise and the player always travel.
 - Travellers get Location: the Bedroom and become Current Scene's party (Location: the Bedroom); everyone else gets Location: left behind in <old world>, and is never moved again.
 - The arrival note names the travellers, makes everyone who travelled dizzy and disoriented, and about 1 jump in 3 someone (random) is sick; Tilly and Mortise are unaffected and unhelpful.
+- On the arrival turn, a line at the very end of the context names who arrived and who was left behind ("NOT here … do not show or mention them"); in the first live test the AI otherwise brought old-world customers along.
 - At Peak, the Bell note reminds the AI that only the bedroom travels, and asks it to say clearly by name if anyone goes in.
 - "Nothing in this world comes from other worlds except what the shop sells and anyone who travelled with the player." The World Roulette card states the rule too.
-- Tests: 59 checks.
+- Tests: 60 checks.
 
 ## World Roulette 1.1 (5 December 2026)
 

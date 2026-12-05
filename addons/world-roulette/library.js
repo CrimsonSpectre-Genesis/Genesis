@@ -226,7 +226,7 @@ const WorldRoulette = (() => {
       if (!/Location:/i.test(c.entry || "")) continue;
       const loc = field(c.entry, "Location") || "";
       if (travellers.includes(name)) c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 the Bedroom");
-      else if (!/^left behind/i.test(loc)) c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 left behind in " + oldWorld);
+      else if (!/^left behind/i.test(loc)) { c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 left behind in " + oldWorld); R().leftBehind.push(name); }
     }
   }
 
@@ -247,6 +247,7 @@ const WorldRoulette = (() => {
     setStage(0);
     // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
     r.travellers = travellers;
+    r.leftBehind = [];
     moveCharacters(travellers, r.prevWorld);
     const dizzy = ["the player"].concat(travellers);
     r.sick = Math.random() < 1 / 3 ? dizzy[Math.floor(Math.random() * dizzy.length)] : "";
@@ -419,6 +420,13 @@ const WorldRoulette = (() => {
       const i = text.lastIndexOf("\n");
       text = (i > 0 && text.length - i <= CFG.noteWindow) ? text.slice(0, i) + note + text.slice(i) : text.replace(/\s+$/, "") + note;
       // the "show it now" line goes at the very end, where the AI follows it best
+      // the arrival goes at the very end as well, with who stayed behind by name, so nobody from the old world turns up
+      if (r.arrivalTurn === t && r.arrivalIdea) {
+        const gone = (r.leftBehind || []).slice(0, 12);
+        text = text.replace(/\s+$/, "") + "\n[In this reply: the jump. Only the player" + (r.travellers && r.travellers.length ? ", " + r.travellers.join(", ") : "") +
+          ", Tilly and Mortise arrive in the new world. " + (gone.length ? "Left behind in " + r.prevWorld + " and NOT here: " + gone.join(", ") + ". Do not show or mention them in the new world. " : "") +
+          "The travellers are dizzy and disoriented" + (r.sick ? "; " + r.sick + " is sick" : "") + ".]\n";
+      }
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
       return { text: text };
