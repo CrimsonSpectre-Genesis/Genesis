@@ -221,6 +221,8 @@ const WorldRoulette = (() => {
     }
     return out;
   }
+  // card entries changed during this turn's jump: the AI already has the old text in its context, so swap it there too
+  let swaps = [];
   // after the jump: travellers are in the Bedroom and in the party; everyone else stays in the old world
   function moveCharacters(travellers, oldWorld) {
     const scene = storyCards.find(c => c && lc(c.title) === "current scene");
@@ -231,8 +233,10 @@ const WorldRoulette = (() => {
       if (!name || ln === player || ALWAYS_TRAVEL.includes(ln)) continue;
       if (!/Location:/i.test(c.entry || "")) continue;
       const loc = field(c.entry, "Location") || "";
+      const before = c.entry;
       if (travellers.includes(name)) c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 the Bedroom");
       else if (!/^left behind/i.test(loc)) { c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 left behind in " + oldWorld); R().leftBehind.push(name); }
+      if (c.entry !== before) swaps.push([before, c.entry]);
     }
   }
 
@@ -334,12 +338,14 @@ const WorldRoulette = (() => {
     // the world's idea every turn, so the AI doesn't drift away from it
     const w = W();
     const here = "This world: " + (w.name ? w.name + ", " : "") + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (w.idea || r.world || "unknown")) + ". " +
-      (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") + ONLY_HERE + " ";
+      (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") + ONLY_HERE + " " +
+      // for a few turns after a jump, name who stayed behind so they don't wander back into the story
+      ((r.leftBehind || []).length && r.arrivalTurn && turn() - r.arrivalTurn <= 6 ? "Left behind in " + r.prevWorld + " and not in this world: " + r.leftBehind.slice(0, 12).join(", ") + ". " : "");
     switch (r.stage) {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
         return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
-          "Only those inside the player's bedroom (through the door behind the counter) at the final toll will come along; everyone else stays behind. If anyone goes into the bedroom, say so clearly, by name. " +
+          "Only those inside the player's bedroom (through the door behind the counter) at the final toll will come along; everyone else stays behind. " +
           "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
       }
       case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";
@@ -408,6 +414,7 @@ const WorldRoulette = (() => {
         return { text: text.replace(/\s+$/, "") + worldTask() + "##name|" };
       }
       r.lastTurn = t;
+      swaps = [];
       if (r.force) jump();
       else if (newTurn && r.arrivalTurn !== t) {
         if (r.autoRise && CFG.autoRise > 0 && r.stage < 5 && t - (r.stageTurn || 0) >= CFG.autoRise) setStage(r.stage + 1);
@@ -421,6 +428,8 @@ const WorldRoulette = (() => {
       if (r.showStage !== undefined && (r.showStage !== r.stage || t > r.showUntil)) r.showStage = undefined;
       writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
       writeWorldCard();
+      // the story cards in this turn's context still say who was where before the jump: update them there too
+      for (const [a, b] of swaps) if (a && text.includes(a)) text = text.split(a).join(b);
 
       const note = "\n[World Roulette: " + stageNote() + "]\n";
       const i = text.lastIndexOf("\n");

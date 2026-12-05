@@ -200,6 +200,26 @@ ok(/\[In this reply: the jump\. The only ones present in the new world are the p
   turn(y, null, "The Bell tolls again."); turn(y, "/update"); let rj; for (let i = 0; i < 4; i++) { rj = turn(y, null); if (/brand-new world/.test(rj.c)) break; }
   ok(/Location: the Bedroom/.test(card(y, "Humpty Dumpty").entry), "Humpty carried into the bedroom 3 turns earlier still travels");
 }
+// the jump turn's context already shows the updated card text (cards are put into the context before the scripts run)
+{
+  const y = world();
+  const pig = { title: "The Three Little Pigs", type: "character", keys: "pigs", entry: "Three pigs.\n\n[Status]\nLocation: the Emporium's doorway" };
+  y.storyCards.push(pig);
+  let rj; for (let i = 0; i < 5; i++) {
+    y.info.actionCount++;
+    const c = y.W.Context(y.GC("World Info: " + pig.entry + "\nThe Bell tolls.\n> ").text).text;
+    y.history.push({ text: y.W.Output(y.GO(/\[TRACKER UPDATE/.test(c) ? "the Emporium@@" : "Tilly sighs.").text).text });
+    if (/brand-new world/.test(c)) { rj = c; break; }
+  }
+  ok(rj && /Location: left behind in The Kingdom of Ever-After/.test(rj) && !/Location: the Emporium's doorway/.test(rj), "on the jump turn the context's copy of the card says 'left behind'");
+  let after = "";
+  for (let k = 0; k < 4 && !/This world:/.test(after); k++) {
+    y.info.actionCount++;
+    after = y.W.Context(y.GC("Sand everywhere.\n> ").text).text;
+    y.history.push({ text: y.W.Output(y.GO(/\[TRACKER UPDATE|\[WORLD UPDATE/.test(after) ? "x@@" : "Sand.").text).text });
+  }
+  ok(/Left behind in The Kingdom of Ever-After and not in this world: [^.]*The Three Little Pigs/.test(after), "the turn after the jump still names who stayed behind");
+}
 ok(/Only characters in the Bedroom at the final toll travel with you/.test(card(x, "World Roulette").entry), "World Roulette card states the bedroom rule");
 // next jump: those left behind stay left behind; nobody in the bedroom -> nobody comes
 x.Math.random = () => 0.9;
