@@ -62,6 +62,7 @@ const WorldRoulette = (() => {
   const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells and anyone who travelled with the player.";
   // the bedroom rule (1.2)
   const BEDROOM = /\b(bed ?room|back ?room|private room|player's room)\b/i;
+  const SKIP_WORDS = /^(the|a|an|mr|mrs|ms|miss|sir|lady|lord|dame|old|little|big|young|great|king|queen|prince|princess|captain|doctor|dr)$/i;
   const ALWAYS_TRAVEL = ["tilly", "mortise"];          // part of the shop: they always come along
   const NOT_IN = /\b(refus\w*|won't|will not|wouldn't|stays? (behind|out)|stayed (behind|out)|outside|left behind|instead of|not in|isn't in|wasn't in)\b/i;
   const STAGES = ["Calm", "Noticed", "Stirring", "Unstable", "Critical", "Peak"];
@@ -215,7 +216,10 @@ const WorldRoulette = (() => {
       if (!name || ln === player || ALWAYS_TRAVEL.includes(ln) || /^the /.test(ln) && ALWAYS_TRAVEL.includes(ln.slice(4))) continue;
       const loc = field(c.entry || "", "Location") || "";
       if (/^left behind/i.test(loc)) continue;
-      const names = [name, name.split(/\s+/)[0]].concat((c.keys || "").split(",").map(k => k.trim())).filter(k => k.length > 2);
+      // full name, the name without "The", its first word and its keys; never a bare article or title ("The", "Mr", "Lady")
+      const bare = name.replace(/^the\s+/i, "");
+      const names = [name, bare, bare.split(/\s+/)[0]].concat((c.keys || "").split(",").map(k => k.trim()))
+        .filter(k => k.length > 2 && !SKIP_WORDS.test(k));
       const said = saidIn(names);
       if (inBed(loc) || said) out.push(name);
     }

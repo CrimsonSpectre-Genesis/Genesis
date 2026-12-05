@@ -200,6 +200,20 @@ ok(/\[In this reply: the jump\. The only ones present in the new world are the p
   turn(y, null, "The Bell tolls again."); turn(y, "/update"); let rj; for (let i = 0; i < 4; i++) { rj = turn(y, null); if (/brand-new world/.test(rj.c)) break; }
   ok(/Location: the Bedroom/.test(card(y, "Humpty Dumpty").entry), "Humpty carried into the bedroom 3 turns earlier still travels");
 }
+// "The" in a name doesn't count as a mention: "The bedroom walls thrum" doesn't bring The Little Mermaid along
+{
+  const y = world();
+  y.storyCards.push({ title: "The Little Mermaid", type: "character", keys: "mermaid", entry: "A mermaid.\n\n[Status]\nLocation: the Emporium" });
+  y.storyCards.push({ title: "Humpty Dumpty", type: "character", keys: "Humpty", entry: "An egg.\n\n[Status]\nLocation: under the counter" });
+  y.history.push({ text: "You carry Humpty Dumpty into your bedroom and set him on the bed.\n\nOutside, the Little Mermaid shrieks. The bedroom walls thrum." });
+  let rj; for (let i = 0; i < 5; i++) {
+    y.info.actionCount++;
+    const c = y.W.Context(y.GC("The Bell tolls.\n> ").text).text;
+    y.history.push({ text: y.W.Output(y.GO(/\[TRACKER UPDATE/.test(c) ? "the Emporium@@" : "Tilly sighs.").text).text });
+    if (/brand-new world/.test(c)) { rj = c; break; }
+  }
+  ok(/left behind/.test(card(y, "The Little Mermaid").entry) && /the Bedroom/.test(card(y, "Humpty Dumpty").entry), "'The' and 'Outside' don't make the Mermaid a traveller; Humpty still goes");
+}
 // the jump turn's context already shows the updated card text (cards are put into the context before the scripts run)
 {
   const y = world();
