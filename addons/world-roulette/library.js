@@ -1,5 +1,9 @@
 /* ==================================================================
-   WORLD ROULETTE 1.1  -  a Genesis support script (add-on)
+   WORLD ROULETTE 1.2  -  a Genesis support script (add-on)
+   1.2: the bedroom rule. At the final toll, only characters inside the
+   player's bedroom (behind the counter) travel with the player, Tilly,
+   Mortise and the shop; everyone else is left behind in the old world.
+   Travellers arrive dizzy, and sometimes (about 1 jump in 3) someone is sick.
    1.1: a "Current World" lore card (name, idea, technology and magic,
    money, who's in charge, Disruption, Familiar Names spotted). On the
    first Continue after a jump, World Roulette uses one hidden turn to
@@ -55,7 +59,11 @@ const WorldRoulette = (() => {
   const WCARD = { title: "Current World", type: "lore", head: "[Current World]" };
   const FAMILIAR = ["Elara", "Aldric", "Lyra", "Kael", "Seraphina", "Auremere", "Whispering Woods", "Rusty Tankard"];
   const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"]];
-  const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells.";
+  const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells and anyone who travelled with the player.";
+  // the bedroom rule (1.2)
+  const BEDROOM = /\b(bed ?room|back ?room|private room|player's room)\b/i;
+  const ALWAYS_TRAVEL = ["tilly", "mortise"];          // part of the shop: they always come along
+  const NOT_IN = /\b(refus\w*|won't|will not|wouldn't|stays? (behind|out)|stayed (behind|out)|outside|left behind|instead of|not in|isn't in|wasn't in)\b/i;
   const STAGES = ["Calm", "Noticed", "Stirring", "Unstable", "Critical", "Peak"];
   const ZW = "​";
 
@@ -163,6 +171,7 @@ const WorldRoulette = (() => {
       "Disruption: " + STAGES[r.stage] + "\nCalm, Noticed, Stirring, Unstable (the Auditors arrive), Critical (the Auditors close in), Peak (the Closing Bell rings). Edit it, or type /disruption up, /disruption down or /disruption <stage>.\n\n" +
       "Auto rise: " + (r.autoRise ? "on" : "off") + "\nDisruption rises one stage every " + CFG.autoRise + " turns on its own.\n\n" +
       "Worlds visited: " + ((r.visited || []).join("; ") || "none yet") + "\n\n" +
+      "Only characters in the Bedroom at the final toll travel with you.\n\n" +
       "Status: " + status;
     if (c && c.entry !== e) c.entry = e;
     r.written = e;
@@ -184,8 +193,46 @@ const WorldRoulette = (() => {
     r.used.push(i);
     return SEEDS[i];
   }
+  // who is in the player's bedroom right now: Genesis's [Status] Location, or a recent line of story that puts them there
+  function bedroomGuests() {
+    const scene = storyCards.find(c => c && lc(c.title) === "current scene");
+    const player = lc(field(scene ? scene.entry : "", "Player") || "");
+    const bedCard = storyCards.find(c => c && lc(c.title) === "the bedroom");
+    const bedKeys = bedCard ? (bedCard.keys || "").split(",").map(k => lc(k)).filter(k => k.length > 3) : [];
+    const inBed = v => BEDROOM.test(v || "") || bedKeys.some(k => lc(v).includes(k));
+    const hist = (typeof history !== "undefined" ? history : []).slice(-3).map(h => (h && h.text) || "").join("\n");
+    const lines = hist.split(/(?<=[.!?])\s+|\n+/).filter(l => inBed(l) && !NOT_IN.test(l));
+    const out = [];
+    for (const c of storyCards) {
+      if (!c || !/^(character|characters|npc|person)$/i.test(c.type || "")) continue;
+      const name = (c.title || "").trim(), ln = lc(name);
+      if (!name || ln === player || ALWAYS_TRAVEL.includes(ln) || /^the /.test(ln) && ALWAYS_TRAVEL.includes(ln.slice(4))) continue;
+      const loc = field(c.entry || "", "Location") || "";
+      if (/^left behind/i.test(loc)) continue;
+      const names = [name, name.split(/\s+/)[0]].concat((c.keys || "").split(",").map(k => k.trim())).filter(k => k.length > 2);
+      const said = lines.some(l => names.some(n => new RegExp("\\b" + esc(n) + "\\b", "i").test(l)));
+      if (inBed(loc) || said) out.push(name);
+    }
+    return out;
+  }
+  // after the jump: travellers are in the Bedroom and in the party; everyone else stays in the old world
+  function moveCharacters(travellers, oldWorld) {
+    const scene = storyCards.find(c => c && lc(c.title) === "current scene");
+    const player = lc(field(scene ? scene.entry : "", "Player") || "");
+    for (const c of storyCards) {
+      if (!c || !/^(character|characters|npc|person)$/i.test(c.type || "")) continue;
+      const name = (c.title || "").trim(), ln = lc(name);
+      if (!name || ln === player || ALWAYS_TRAVEL.includes(ln)) continue;
+      if (!/Location:/i.test(c.entry || "")) continue;
+      const loc = field(c.entry, "Location") || "";
+      if (travellers.includes(name)) c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 the Bedroom");
+      else if (!/^left behind/i.test(loc)) c.entry = c.entry.replace(/(Location:)[^\n]*/i, "$1 left behind in " + oldWorld);
+    }
+  }
+
   function jump() {
     const r = R();
+    const travellers = bedroomGuests();
     const seed = pickSeed();
     r.prevWorld = r.world || "the last world";
     r.visited = r.visited || [];
@@ -198,10 +245,16 @@ const WorldRoulette = (() => {
     r.info = { idea: seed[1] };
     r.needInfo = true; r.infoTries = 0;
     setStage(0);
-    // Genesis's "Current Scene": the player is back in the shop, and nobody from the old world came along
+    // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
+    r.travellers = travellers;
+    moveCharacters(travellers, r.prevWorld);
+    const dizzy = ["the player"].concat(travellers);
+    r.sick = Math.random() < 1 / 3 ? dizzy[Math.floor(Math.random() * dizzy.length)] : "";
+    // Genesis's "Current Scene": the player is in the shop (the Bedroom if anyone came along), the travellers are the party
     const scene = storyCards.find(c => c && lc(c.title) === "current scene");
     if (scene && /Party:/i.test(scene.entry || "")) {
-      scene.entry = scene.entry.replace(/(Location:)[^\n]*/i, "$1 the Emporium").replace(/(Party:)[^\n]*/i, "$1 none");
+      scene.entry = scene.entry.replace(/(Location:)[^\n]*/i, "$1 " + (travellers.length ? "the Bedroom" : "the Emporium"))
+        .replace(/(Party:)[^\n]*/i, "$1 " + (travellers.length ? travellers.join(", ") : "none"));
     }
     log("World Roulette: jump from " + r.prevWorld + " to " + r.world);
   }
@@ -264,7 +317,12 @@ const WorldRoulette = (() => {
       return "The Closing Bell has fallen silent. The player and the shop have vanished from " + r.prevWorld +
         " and now arrive in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
         "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. " +
-        "Nobody and nothing sold in the old world came along. " + ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
+        (r.travellers && r.travellers.length
+          ? "Inside the player's bedroom at the final toll, " + r.travellers.join(" and ") + " came along with them; nobody and nothing else from the old world did. "
+          : "Nobody from the old world came along: no one was in the player's bedroom at the final toll. ") +
+        "The jump leaves the player" + (r.travellers && r.travellers.length ? " and " + r.travellers.join(" and ") : "") + " dizzy and disoriented" +
+        (r.sick ? "; " + r.sick + " is sick" : "") + ". Tilly and Mortise, being a register and a workbench, are unaffected and make unhelpful remarks. " +
+        ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
     }
     // the world's idea every turn, so the AI doesn't drift away from it
     const w = W();
@@ -274,6 +332,7 @@ const WorldRoulette = (() => {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
         return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
+          "Only those inside the player's bedroom (through the door behind the counter) at the final toll will come along; everyone else stays behind. If anyone goes into the bedroom, say so clearly, by name. " +
           "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
       }
       case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";

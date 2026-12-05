@@ -169,5 +169,38 @@ console.log("  with Ember: " + seq9);
 ok(/W/.test(seq9) && !/[GEW][GEW]/.test(seq9), "Genesis, Ember and World Roulette never back to back");
 ok(!x.logs.some(l => /error/i.test(l)), "no errors " + x.logs.filter(l => /error/i.test(l)).join("|"));
 
+// 9. World Roulette 1.2: the bedroom rule
+x = world();
+x.storyCards.push({ title: "Humpty Dumpty", type: "character", keys: "Humpty, Humpty Dumpty", entry: "A nervous egg.\n\n[Status]\nLocation: under the Emporium's counter\nMood: terrified" });
+x.storyCards.push({ title: "Puss in Boots", type: "character", keys: "Puss, Puss in Boots", entry: "A swashbuckling cat.\n\n[Status]\nLocation: the castle steps\nMood: triumphant" });
+x.storyCards.push({ title: "Pinocchio", type: "character", keys: "Pinocchio", entry: "A puppet.\n\n[Status]\nLocation: outside the Emporium\nMood: nervous" });
+x.storyCards.push({ title: "Mortise", type: "character", keys: "Mortise", entry: "The workbench.\n\n[Status]\nLocation: the Emporium" });
+x.storyCards.push({ title: "The Bedroom", type: "location", keys: "bedroom, back room, private room, the player's room", entry: "The player's private bedroom." });
+x.storyCards.find(c => c.title === "Elena").entry = "Elena, a 30-year-old merchant.\n\n[Status]\nLocation: the player's bedroom\nMood: curious";
+let peak = turn(x, "> wait");
+ok(/Only those inside the player's bedroom/.test(peak.c), "at Peak the Bell note reminds: only the bedroom travels");
+turn(x, "> You grab Puss in Boots and pull him through the door into the bedroom.", "Puss in Boots tumbles into the bedroom, protesting. Pinocchio refuses to go into the bedroom.");
+x.Math = Object.create(Math); x.Math.random = () => 0.1;     // force "someone is sick" and the first traveller
+vm.runInContext("Math = this.Math", x);
+let rj9; for (let i = 0; i < 4; i++) { rj9 = turn(x, "> wait"); if (/brand-new world/.test(rj9.c)) break; }
+const loc = t => (card(x, t).entry.match(/Location: ([^\n]*)/) || [])[1];
+ok(/brand-new world/.test(rj9.c), "jumped");
+ok(/Elena and Puss in Boots came along|Puss in Boots and Elena came along/.test(rj9.c), "arrival note names the travellers (Genesis location + the story line)");
+ok(loc("Elena") === "the Bedroom" && loc("Puss in Boots") === "the Bedroom", "travellers' Location: the Bedroom");
+ok(/^left behind in The Kingdom of Ever-After$/.test(loc("Humpty Dumpty")) && /^left behind/.test(loc("Pinocchio")), "the egg under the counter and the puppet who refused are left behind");
+ok(loc("Mortise") === "the Emporium", "Mortise is part of the shop: untouched");
+ok(/Party: (Elena, Puss in Boots|Puss in Boots, Elena)/.test(card(x, "Current Scene").entry) && /Location: the Bedroom/.test(card(x, "Current Scene").entry), "Current Scene: travellers in the party, in the Bedroom");
+ok(/dizzy and disoriented; the player is sick/.test(rj9.c) && /Tilly and Mortise[^.]*unaffected/.test(rj9.c), "dizzy, someone sick (forced), Tilly and Mortise unaffected");
+ok(/Only characters in the Bedroom at the final toll travel with you/.test(card(x, "World Roulette").entry), "World Roulette card states the bedroom rule");
+// next jump: those left behind stay left behind; nobody in the bedroom -> nobody comes
+x.Math.random = () => 0.9;
+for (let i = 0; i < 3; i++) turn(x, "> wait", "Tilly hums.");
+{ const e = card(x, "Elena"); e.entry = e.entry.replace(/Location:[^\n]*/, "Location: at the counter"); }
+const r10 = turn(x, "/bell");
+ok(/^left behind in The Kingdom of Ever-After$/.test(loc("Humpty Dumpty")), "already left behind: not moved again");
+ok(/^left behind in /.test(loc("Elena")) && !/Kingdom/.test(loc("Elena")), "a traveller now at the counter is left behind in the world they had reached");
+ok(loc("Puss in Boots") === "the Bedroom" && /Party: Puss in Boots$/m.test(card(x, "Current Scene").entry), "a traveller still in the bedroom comes along again");
+ok(!/is sick/.test(r10.c), "no one sick this time (random)");
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

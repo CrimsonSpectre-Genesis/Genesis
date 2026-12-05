@@ -16,7 +16,7 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 | `standalones/forge/` | **Forge Engine : Genesis 1.2** | Genesis Core + Forge Engine only. |
 | `standalones/mastery/` | **Mastery Engine : Genesis 1.2** | Genesis Core + Mastery Engine only. |
 | `addons/ember/` | **Ember Engine : Genesis Add-on 1.2.1** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
-| `addons/world-roulette/` | **World Roulette 1.1** | Add-on for random-world stories (made for The Emporium Between Worlds): Disruption stages, the Closing Bell, a jump to one of 50 random world ideas, and a "Current World" card the AI fills in after each jump (one hidden turn per world). Run it below Genesis (and below Ember, if used). |
+| `addons/world-roulette/` | **World Roulette 1.2** | Add-on for random-world stories (made for The Emporium Between Worlds): Disruption stages, the Closing Bell, a jump to one of 50 random world ideas, a "Current World" card the AI fills in after each jump (one hidden turn per world), and the bedroom rule (only characters in the player's bedroom travel). Run it below Genesis (and below Ember, if used). |
 | `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |
 
 Each script folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`. The example folder holds story cards and plot text instead.
