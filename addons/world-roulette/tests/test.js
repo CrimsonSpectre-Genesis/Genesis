@@ -79,6 +79,22 @@ ok(R(x).stage === 3 && /the Auditors have arrived/.test(r4.c), "/disruption unst
 const before = R(x).world; const r5 = turn(x, "/bell");
 ok(R(x).world !== before && /brand-new world/.test(r5.c), "/bell: the shop jumps on this turn");
 
+// 4b. the first Unstable turn asks the AI to show the Auditors; later turns don't; the world idea stays in every note
+x = world(); for (let i = 0; i < 5; i++) turn(x, "> wait");     // jumped, now Calm in a new world
+const idea = x.state.roulette.arrivalIdea;
+let rn = turn(x, "> wait");
+ok(rn.c.includes("This world: " + idea), "the world idea is repeated in a later turn's note");
+rn = turn(x, "/disruption unstable");
+ok(/Show it in this reply: the Auditors arrive/.test(rn.c), "first Unstable turn: show the Auditors arriving");
+rn = turn(x, "> wait");
+ok(!/Show it in this reply/.test(rn.c) && /Auditors have arrived/.test(rn.c), "next turn: no repeat of the one-time line");
+rn = turn(x, "/disruption up");
+ok(/Show it in this reply: a proxy or lure/.test(rn.c), "first Critical turn: a proxy or lure shows up");
+x.W.Context(x.GC("Plot...\n> again").text);
+ok(/Show it in this reply/.test(x.W.Context(x.GC("Plot...\n> again").text).text), "a Retry of that turn keeps the line");
+const x0 = world(); const r0 = turn(x0, "> hi");
+ok(r0.c.includes("This world: The Kingdom of Ever-After"), "the author's starting world is named in the note");
+
 // 5. auto rise every 30 turns, switchable on the card, stage editable on the card
 x = world(); for (let i = 0; i < 6; i++) turn(x, "> wait");
 for (let i = 0; i < 31; i++) turn(x, "> wait");

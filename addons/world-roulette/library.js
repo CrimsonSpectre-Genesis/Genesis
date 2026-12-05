@@ -32,6 +32,9 @@
 
    Uses no AI turns of its own: it only adds a short note near the end of
    what the AI reads, and skips Genesis's and Ember's hidden update turns.
+   The note repeats the world's idea every turn (so the story doesn't drift
+   away from it), and the first story turn at Unstable and at Critical asks
+   the AI to show the Auditors arriving / closing in right away.
    ================================================================== */
 
 const WorldRoulette = (() => {
@@ -180,6 +183,7 @@ const WorldRoulette = (() => {
     if (r.world && !r.visited.includes(r.world)) r.visited.push(r.world);
     r.world = seed[0];
     r.arrivalIdea = seed[1];
+    r.ideaWorld = seed[0];
     r.arrivalTurn = turn();
     r.force = false;
     setStage(0);
@@ -200,17 +204,23 @@ const WorldRoulette = (() => {
         "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. " +
         "Nobody and nothing sold in the old world came along. Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
     }
+    // the world's idea every turn, so the AI doesn't drift away from it
+    const here = "This world: " + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (r.world || "unknown")) + ". ";
+    // the first story turn at Unstable or Critical: make sure the AI shows it happening
+    const now = r.announceTurn === turn();
     switch (r.stage) {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
-        return "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
+        return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
           "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
       }
-      case 4: return "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";
-      case 3: return "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside.";
-      case 2: return "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power.";
-      case 1: return "Disruption is Noticed: word about the strange new shop is spreading.";
-      default: return "Disruption is Calm: hardly anyone knows the shop exists.";
+      case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos." +
+        (now ? " Show it in this reply: a proxy or lure aimed at the player appears right now, and the grey figures are closer than before." : "");
+      case 3: return here + "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside." +
+        (now ? " Show it in this reply: the Auditors arrive for the first time in this world, tall grey-coated figures with ledgers whose faces nobody can remember, silently watching the shop." : "");
+      case 2: return here + "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power.";
+      case 1: return here + "Disruption is Noticed: word about the strange new shop is spreading.";
+      default: return here + "Disruption is Calm: hardly anyone knows the shop exists.";
     }
   }
 
@@ -266,6 +276,8 @@ const WorldRoulette = (() => {
           if (r.tolls <= 0) jump();
         }
       }
+      // first story turn at Unstable or Critical in this world: announce it once
+      if ((r.stage === 3 || r.stage === 4) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.announceTurn = t; }
       writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
 
       const note = "\n[World Roulette: " + stageNote() + "]\n";
