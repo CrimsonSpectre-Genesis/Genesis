@@ -1,5 +1,14 @@
 # Changelog
 
+## World Roulette 1.0 (5 December 2026)
+
+New add-on in `addons/world-roulette/`, written in the storyboard chat for The Emporium Between Worlds and reviewed against Genesis Beta 1.2.
+- Disruption: Calm, Noticed, Stirring, Unstable (the Auditors arrive), Critical (the Auditors close in), Peak, with a short note to the AI each turn. At Peak the Closing Bell tolls on 3 story turns, then the shop jumps to one of 50 random world ideas (no repeats until all are used) and the AI invents the new world. Auto rise: one stage after 30 turns without a change.
+- "World Roulette" settings card: on/off, Current world, Disruption, Auto rise, Worlds visited. Commands: `/disruption up|down|<stage>`, `/bell`.
+- Uses no AI turns; skips Genesis's ("[TRACKER UPDATE") and Ember's ("[HEART UPDATE") hidden turns; a Retry doesn't toll again.
+- Review changes: on a jump, Genesis's Current Scene goes back to the Emporium with no party (customers from the old world no longer follow); its own section on the Genesis Commands card; `/bell` described as jumping on that turn (as the code does); run order with Ember documented (Genesis, Ember, World Roulette).
+- Tests: `addons/world-roulette/tests/test.js` (with Genesis Beta 1.2 and Ember 1.2.1).
+
 ## Genesis Beta 1.2, standalones 1.2, Ember 1.2.1 (5 December 2026)
 
 **Genesis Beta 1.2:** fewer blank Continues.

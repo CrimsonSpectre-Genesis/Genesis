@@ -1,0 +1,283 @@
+/* ==================================================================
+   WORLD ROULETTE 1.0  -  a Genesis support script (add-on)
+   Made for "The Emporium Between Worlds".
+
+   Tracks how much the player's shop has disrupted the current world,
+   and when the Closing Bell rings, sends the player and the shop to a
+   truly random new world, so every playthrough is different.
+
+   How to install (scenario owner):
+   1. Add your Genesis script to the scenario (Scripts -> + Add Script).
+   2. Add World Roulette the same way, below Genesis in the run order.
+      If the scenario also uses Ember, put World Roulette below Ember too
+      (Genesis, Ember, World Roulette), so it can see Ember's hidden turns.
+   3. Optional: add a story card titled "World Roulette" (type: settings)
+      to set the starting world and Disruption, for example:
+        Current world: The Kingdom of Ever-After
+        Disruption: Peak
+      The script reads it on the first turn and keeps it up to date.
+
+   Disruption stages:
+     Calm -> Noticed -> Stirring -> Unstable -> Critical -> Peak
+   - Unstable: the Auditors arrive.
+   - Critical: the Auditors and their proxies close in.
+   - Peak: the Closing Bell tolls for 3 turns, then the shop jumps to a
+     random new world and Disruption starts again at Calm.
+
+   Commands (type in any mode):
+     /disruption up      raise Disruption one stage
+     /disruption down    lower it one stage (after a buy-back)
+     /disruption Stirring   set a stage by name
+     /bell               the Closing Bell's last toll: the shop jumps on this turn
+
+   Uses no AI turns of its own: it only adds a short note near the end of
+   what the AI reads, and skips Genesis's and Ember's hidden update turns.
+   ================================================================== */
+
+const WorldRoulette = (() => {
+
+  const CFG = {
+    tolls: 3,          // turns the Bell rings at Peak before the jump
+    autoRise: 30,      // turns between automatic Disruption rises (0 = never)
+    noteWindow: 1500   // the note stays within this distance of the end of the context
+  };
+
+  const GEAR = "⚙";
+  const CARD = { title: "World Roulette", type: "settings", keys: GEAR + "world-roulette" + GEAR };
+  const STAGES = ["Calm", "Noticed", "Stirring", "Unstable", "Critical", "Peak"];
+  const ZW = "​";
+
+  // Each seed: a short label (shown on the card) and the idea the AI builds the world from.
+  const SEEDS = [
+    ["A neon cyberpunk megacity", "a rain-soaked neon megacity ruled by corporations, where magic is outlawed and hackers are folk heroes"],
+    ["A 1920s gangster city", "a jazz-age city of speakeasies, rival gangs, crooked cops and tommy guns"],
+    ["A dinosaur jungle", "a steaming prehistoric jungle where tribes ride dinosaurs and fear the volcano gods"],
+    ["A candy kingdom at war", "a kingdom made of sweets, where the Gumdrop Duchy and the Licorice Empire are at war"],
+    ["A haunted Victorian seaside town", "a fog-bound Victorian seaside town where every family has a ghost and seances are a social event"],
+    ["A space colony run by cats", "a space colony where intelligent cats rule and humans are the staff"],
+    ["A zombie-apocalypse shopping mall", "a fortified shopping mall full of survivors, surrounded by slow, endless zombies"],
+    ["A floating sky-island archipelago", "islands floating above the clouds, linked by airships, sky pirates and wind spirits"],
+    ["An underwater kingdom", "a domed city on the sea floor ruled by merfolk nobility, threatened by a kraken cult"],
+    ["A Wild West frontier town", "a dusty frontier town of outlaws, sheriffs, a gold rush and a railway baron"],
+    ["A steampunk London", "a smog-choked steampunk London of airships, clockwork servants and Scotland Yard detectives"],
+    ["A samurai-era island", "a feudal island of samurai clans, ninja spies and a shogun who fears change"],
+    ["A wizard academy town", "a town that exists only to serve a grand academy of magic, full of students, scholars and spell-smugglers"],
+    ["A pirate archipelago", "a tropical archipelago of rival pirate crews, a navy blockade and buried treasure"],
+    ["A post-apocalyptic desert", "a scorching desert wasteland of road warriors, water barons and rusted war-rigs"],
+    ["A superhero metropolis", "a gleaming city where superheroes and supervillains clash daily and insurance is very expensive"],
+    ["A toy world", "a world where toys are alive, ruled by tin soldiers, plush rebels and a jealous jack-in-the-box"],
+    ["A giant's kingdom", "a kingdom where everyone is a giant and the player and the shop are the size of a teacup"],
+    ["A tiny insect world", "a kingdom of tiny people living among insects in a vast back garden"],
+    ["A frozen viking north", "an icy northern land of longships, jarls, frost giants and endless feasting"],
+    ["An ancient Egyptian-style empire", "a desert empire of pharaohs, pyramids, sun gods and tomb robbers"],
+    ["A Roman-style gladiator city", "an empire's capital where gladiator games decide politics"],
+    ["A mecha war", "a world where giant piloted robots fight over the last free cities"],
+    ["A galactic empire's border world", "a dusty frontier planet on the edge of a galactic empire, full of smugglers, rebels and bounty hunters"],
+    ["A fairy court", "an enchanted forest ruled by capricious fae who trade in names, promises and secrets"],
+    ["A vampire-ruled city", "a gothic city where vampire nobles rule the night and humans keep to the daylight"],
+    ["A werewolf mountain village", "a mountain village where half the townsfolk turn into wolves at the full moon"],
+    ["A kaiju-plagued coastal city", "a coastal city that is attacked by giant monsters every week and has become very good at rebuilding"],
+    ["A 1980s small town", "a 1980s small town of arcades, bike gangs, mall rats and a secret government lab"],
+    ["A Cold War spy city", "a divided Cold War city of spies, double agents and dead drops"],
+    ["A clockwork kingdom", "a kingdom where everything, including the people, runs on clockwork and must be wound daily"],
+    ["A cloud-city of angels", "a city in the clouds run by stern, bureaucratic winged beings"],
+    ["A cozy farming valley", "a peaceful farming valley of harvest festivals, friendly neighbours and one very greedy mega-store"],
+    ["A desert sultanate of genies", "a desert sultanate of bazaars, flying carpets and genies bound by contracts"],
+    ["A swamp of witches", "a misty swamp of rival witch covens, talking frogs and cursed bargains"],
+    ["A dragon-ruled empire", "an empire where dragons are the nobility and humans are their loyal subjects"],
+    ["A goblin trade city", "a crowded city of goblin merchants where everything is for sale, including the laws"],
+    ["A sentient-robot future", "a future where robots run society and the last humans are a curiosity"],
+    ["A time-frozen city", "a city stuck in one endless day, where only a few people remember it repeating"],
+    ["A circus world", "a travelling circus-world where the ringmaster rules and every act has a secret"],
+    ["A cursed fairy-tale forest", "a dark fairy-tale forest of wolves, witches' cottages and lost royal heirs"],
+    ["A Greek-myth island", "a sunny island where petty, meddling gods walk among mortals"],
+    ["A detective noir city", "a rain-soaked noir city of private eyes, femmes fatales and crooked mayors"],
+    ["An alien first-contact Earth", "present-day Earth on the day the aliens land and nobody knows what they want"],
+    ["A school for monsters", "a town built around a boarding academy for young monsters, run by adult monster teachers"],
+    ["A ghost-ship sea", "a sea where ghost ships sail at night and the living trade with the dead"],
+    ["A volcanic forge-realm", "an underground realm of dwarven forges, lava rivers and guild wars over rare ore"],
+    ["A lost-world plateau", "an explorers' camp on a hidden plateau full of living fossils and rival expeditions"],
+    ["A royal court intrigue", "a glittering royal court of plots, poison, arranged marriages and masked balls"],
+    ["A video-game world", "a world that runs like a video game, where townsfolk repeat their lines and heroes respawn"]
+  ];
+
+  const R = () => (state.roulette = state.roulette || {});
+  const lc = s => (s || "").toString().trim().toLowerCase();
+  const turn = () => (typeof info !== "undefined" && info && typeof info.actionCount === "number") ? info.actionCount : 0;
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  /* ---------------- the card ---------------- */
+  function findCard() {
+    return storyCards.find(c => c && c.keys === CARD.keys) ||
+           storyCards.find(c => c && lc(c.title) === lc(CARD.title));
+  }
+  function getCard() {
+    let c = findCard();
+    if (!c) { addStoryCard(CARD.keys, "World Roulette", CARD.type); c = findCard(); }
+    if (c) {
+      if (c.title !== CARD.title) c.title = CARD.title;
+      if (c.type !== CARD.type) c.type = CARD.type;
+      if (c.keys !== CARD.keys) c.keys = CARD.keys;   // never triggers in the story
+    }
+    return c;
+  }
+  const field = (entry, label) => {
+    const m = new RegExp("^\\s*" + esc(label) + "\\s*:\\s*(.+)$", "mi").exec(entry || "");
+    return m ? m[1].trim() : null;
+  };
+  const onOff = (v, def) => v === null ? def : /^(on|yes|true)\b/i.test(v);
+  const stageOf = v => {
+    const s = lc(v);
+    for (let i = 0; i < STAGES.length; i++) if (s.startsWith(lc(STAGES[i]))) return i;
+    return -1;
+  };
+
+  function readCard(c) {
+    const r = R();
+    const e = c ? c.entry : "";
+    r.on = onOff(field(e, "World Roulette"), r.on === undefined ? true : r.on);
+    r.autoRise = onOff(field(e, "Auto rise"), r.autoRise === undefined ? true : r.autoRise);
+    const w = field(e, "Current world");
+    if (w && !/^unknown$/i.test(w)) r.world = w;
+    const st = stageOf(field(e, "Disruption"));
+    if (st >= 0 && st !== r.stage) setStage(st);
+  }
+  function writeCard(c, status) {
+    const r = R();
+    const e =
+      "World Roulette\nA Genesis add-on for The Emporium Between Worlds. Tracks Disruption, and when the Closing Bell rings, sends the shop to a random new world.\n\n" +
+      "World Roulette: " + (r.on ? "on" : "off") + "\n\n" +
+      "Current world: " + (r.world || "unknown") + "\n\n" +
+      "Disruption: " + STAGES[r.stage] + "\nCalm, Noticed, Stirring, Unstable (the Auditors arrive), Critical (the Auditors close in), Peak (the Closing Bell rings). Edit it, or type /disruption up, /disruption down or /disruption <stage>.\n\n" +
+      "Auto rise: " + (r.autoRise ? "on" : "off") + "\nDisruption rises one stage every " + CFG.autoRise + " turns on its own.\n\n" +
+      "Worlds visited: " + ((r.visited || []).join("; ") || "none yet") + "\n\n" +
+      "Status: " + status;
+    if (c && c.entry !== e) c.entry = e;
+    r.written = e;
+  }
+
+  /* ---------------- stages and jumps ---------------- */
+  function setStage(i) {
+    const r = R();
+    r.stage = Math.max(0, Math.min(STAGES.length - 1, i));
+    r.stageTurn = turn();
+    r.tolls = null;
+  }
+  function pickSeed() {
+    const r = R();
+    r.used = r.used || [];
+    if (r.used.length >= SEEDS.length) r.used = [];
+    const free = SEEDS.map((_, i) => i).filter(i => !r.used.includes(i));
+    const i = free[Math.floor(Math.random() * free.length)];
+    r.used.push(i);
+    return SEEDS[i];
+  }
+  function jump() {
+    const r = R();
+    const seed = pickSeed();
+    r.prevWorld = r.world || "the last world";
+    r.visited = r.visited || [];
+    if (r.world && !r.visited.includes(r.world)) r.visited.push(r.world);
+    r.world = seed[0];
+    r.arrivalIdea = seed[1];
+    r.arrivalTurn = turn();
+    r.force = false;
+    setStage(0);
+    // Genesis's "Current Scene": the player is back in the shop, and nobody from the old world came along
+    const scene = storyCards.find(c => c && lc(c.title) === "current scene");
+    if (scene && /Party:/i.test(scene.entry || "")) {
+      scene.entry = scene.entry.replace(/(Location:)[^\n]*/i, "$1 the Emporium").replace(/(Party:)[^\n]*/i, "$1 none");
+    }
+    log("World Roulette: jump from " + r.prevWorld + " to " + r.world);
+  }
+
+  /* ---------------- notes for the AI ---------------- */
+  function stageNote() {
+    const r = R();
+    if (r.arrivalTurn === turn() && r.arrivalIdea) {
+      return "The Closing Bell has fallen silent. The player and the shop have vanished from " + r.prevWorld +
+        " and now arrive in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
+        "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. " +
+        "Nobody and nothing sold in the old world came along. Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
+    }
+    switch (r.stage) {
+      case 5: {
+        const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
+        return "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
+          "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
+      }
+      case 4: return "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";
+      case 3: return "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside.";
+      case 2: return "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power.";
+      case 1: return "Disruption is Noticed: word about the strange new shop is spreading.";
+      default: return "Disruption is Calm: hardly anyone knows the shop exists.";
+    }
+  }
+
+  /* ---------------- hooks ---------------- */
+  function Input(text) {
+    try {
+      const r = R();
+      let used = false;
+      if (/\/bell\b/i.test(text)) { r.force = true; used = true; text = text.replace(/\/bell\b/gi, ""); }
+      const m = /\/disruption\s+([a-z]+)/i.exec(text);
+      if (m) {
+        const v = lc(m[1]);
+        const cur = typeof r.stage === "number" ? r.stage : 0;
+        if (v === "up") setStage(cur + 1);
+        else if (v === "down") setStage(cur - 1);
+        else if (stageOf(v) >= 0) setStage(stageOf(v));
+        used = true;
+        text = text.replace(/\/disruption\s+[a-z]+/gi, "");
+        r.dirty = true;
+      }
+      if (used && /^\s*(>\s*you(\s+say)?)?[\s"“”.,]*$/i.test(text)) return { text: ZW };
+      return { text: text };
+    } catch (e) { log("World Roulette input error: " + e); return { text: text }; }
+  }
+
+  function Context(text) {
+    try {
+      const r = R();
+      if (typeof r.stage !== "number") setStage(0);
+      const card = getCard();
+      if (card && card.entry !== r.written && !r.dirty) readCard(card);   // first run, or the player edited the card
+      r.dirty = false;
+      // World Roulette's own section on Genesis's "Genesis Commands" card (Genesis Beta 1.1 or later)
+      state.genesisCommands = state.genesisCommands || {};
+      state.genesisCommands.worldRoulette = { title: "World Roulette", on: !!r.on, lines: [
+        "/disruption up - raise Disruption one stage   /disruption down - lower it (after a buy-back)",
+        "/disruption stirring - set a stage: calm, noticed, stirring, unstable, critical, peak",
+        "/bell - the Closing Bell's last toll: the shop jumps to a new world on this turn",
+        "Settings (on/off, Current world, Disruption, Auto rise) are on the \"World Roulette\" card." ] };
+      if (!r.on) { writeCard(card, "Off."); return { text: text }; }
+
+      const tail = text.slice(-4000);
+      if (/\[(TRACKER|HEART) UPDATE/.test(tail)) return { text: text };   // another script's hidden turn
+
+      const t = turn();
+      const newTurn = t !== r.lastTurn;
+      r.lastTurn = t;
+      if (r.force) jump();
+      else if (newTurn && r.arrivalTurn !== t) {
+        if (r.autoRise && CFG.autoRise > 0 && r.stage < 5 && t - (r.stageTurn || 0) >= CFG.autoRise) setStage(r.stage + 1);
+        if (r.stage === 5) {
+          r.tolls = r.tolls === null ? CFG.tolls : r.tolls - 1;
+          if (r.tolls <= 0) jump();
+        }
+      }
+      writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
+
+      const note = "\n[World Roulette: " + stageNote() + "]\n";
+      const i = text.lastIndexOf("\n");
+      text = (i > 0 && text.length - i <= CFG.noteWindow) ? text.slice(0, i) + note + text.slice(i) : text.replace(/\s+$/, "") + note;
+      return { text: text };
+    } catch (e) { log("World Roulette context error: " + e); return { text: text }; }
+  }
+
+  function Output(text) {
+    return { text: text };
+  }
+
+  return { Input: Input, Context: Context, Output: Output, SEEDS: SEEDS };
+})();
