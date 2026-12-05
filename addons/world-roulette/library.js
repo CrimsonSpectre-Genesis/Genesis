@@ -376,7 +376,8 @@ const WorldRoulette = (() => {
         const w = W(); let got = 0, m;
         TAG.lastIndex = 0;
         while ((m = TAG.exec(full))) { const v = m[2].trim(); if (v && !/^(unknown|none|n\/a)$/i.test(v)) { w[lc(m[1])] = v; got++; } }
-        if (w.name) r.needInfo = false;
+        // done once the name and at least two of the other three are known (a second try fills the gaps)
+        if (w.name && ["tech", "money", "rulers"].filter(k => w[k]).length >= 2) r.needInfo = false;
         log("World Roulette: world details " + got + " field(s)" + (w.name ? ", " + w.name : ""));
         writeWorldCard();
         return { text: ZW };

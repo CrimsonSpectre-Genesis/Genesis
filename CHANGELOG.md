@@ -4,10 +4,10 @@
 
 Asked for by the storyboard chat (board message 1).
 - New "Current World" lore card (keys: the world's name, this world, here): Name, Idea, Technology and magic, Money, Who's in charge, Disruption, Familiar Names spotted. Overwritten on each jump; anything added below its block is kept. A scenario can ship one pre-filled for its starting world.
-- On the first Continue after a jump, World Roulette uses one hidden turn to have the AI fill in the name, technology and magic, money and rulers (`##field|value##` tags, primed reply). Never on a typed turn, never right after another hidden turn (Genesis's, Ember's or its own), at most two tries per world.
+- On the first Continue after a jump, World Roulette uses one hidden turn to have the AI fill in the name, technology and magic, money and rulers (`##field|value##` tags, primed reply). Never on a typed turn, never right after another hidden turn (Genesis's, Ember's or its own), at most two tries per world (a second try comes only if fewer than three of technology, money and rulers came back).
 - Familiar Names (Elara, Aldric, Lyra, Kael, Seraphina, Auremere, Whispering Woods, Rusty Tankard) are spotted in the story and listed on the card.
 - The "This world" line now includes the world's name, technology and magic and money, plus "Nothing in this world comes from other worlds except what the shop sells." (also in the arrival note).
-- Tests: 44 checks, including Genesis + Ember + World Roulette never taking hidden turns back to back.
+- Tests: 46 checks, including Genesis + Ember + World Roulette never taking hidden turns back to back.
 
 ## World Roulette 1.0 (5 December 2026)
 

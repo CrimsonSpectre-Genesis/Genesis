@@ -137,6 +137,23 @@ ok(rn8.c.includes("This world: Gearholm, ") && rn8.c.includes("Money: brass cogs
 { let re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); while (re.hidden) re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); }
 ok(/Familiar Names spotted: Elara/.test(card(x, "Current World").entry), "Familiar Names spotted: Elara");
 ok(!/##/.test(x.history[x.history.length - 1].text), "stray tags removed from the story");
+// a reply with only the name and money gets one more try later
+x = world(); { let fake = 0; const origO = null; }
+for (let i = 0; i < 4; i++) turn(x, null);          // tolls and jump
+let tries = 0, k = 0;
+while (k++ < 12) { const r = turn(x, null, undefined); if (r.w) tries++; }
+ok(tries === 1, "full answer: one world-details turn");
+x = world(); for (let i = 0; i < 4; i++) turn(x, null);
+let partial = 0; k = 0;
+while (k++ < 14) {
+  x.info.actionCount++;
+  const c = x.W.Context(x.GC("Plot...\nThe shop sits in the clouds.\n> ").text).text;
+  const w = /\[WORLD UPDATE/.test(c), g = /\[TRACKER UPDATE/.test(c);
+  const o = x.W.Output(x.GO(w ? "Windward##\n##money|glass orbs##" : g ? "the Emporium@@" : "Wind howls.").text).text;
+  x.history.push({ text: o }); if (w) partial++;
+}
+ok(partial === 2 && /Name: Windward/.test(card(x, "Current World").entry), "partial answer: a second world-details turn, then it stops");
+
 // typed turns never take the world-details turn
 x = world(); for (let i = 0; i < 3; i++) turn(x, "> wait"); const rj = turn(x, "> wait");
 const rt = turn(x, "> You open the shop."); ok(!rt.w, "a typed turn is never the world-details turn");
