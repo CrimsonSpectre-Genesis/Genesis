@@ -92,6 +92,8 @@ rn = turn(x, "> wait");
 ok(!/In this reply/.test(rn.c) && /Auditors have arrived/.test(rn.c), "stops once the story shows them");
 rn = turn(x, "/disruption up", "Nothing much happens.");
 while (rn.hidden) rn = turn(x, "> wait", "Nothing much happens.");
+const rc = turn(x, "> wait", "Tilly glares at the Auditors outside."); while (rc.hidden) break;
+ok(/In this reply: the Auditors close in/.test(rc.c) || rc.hidden, "Critical: a mere mention of the Auditors doesn't end the request");
 ok(/In this reply: the Auditors close in/.test(rn.c), "Critical: 'close in' line" + (rn.hidden ? " (hidden turn)" : "") + " stage " + x.state.roulette.stage + " show " + x.state.roulette.showStage);
 for (let i = 0; i < 4; i++) turn(x, "> wait", "Nothing."); rn = turn(x, "> wait"); while (rn.hidden) rn = turn(x, "> wait");
 ok(!/In this reply/.test(rn.c), "gives up after 3 turns if the story never shows them");

@@ -292,7 +292,9 @@ const WorldRoulette = (() => {
     try {
       const r = R();
       // once the story shows the Auditors, stop asking
-      if (r.showStage !== undefined && /auditor|gr[ae]y[- ]coat|ledger/i.test(text || "")) r.showStage = undefined;
+      // (Unstable: the Auditors appear; Critical: they come closer or try a lure)
+      const shown = r.showStage === 4 ? /\b(lure|lures|lured|prox(y|ies)|closer|closing in|approach|step(s|ped)? (forward|closer))/i : /auditor|gr[ae]y[- ]coat|ledger/i;
+      if (r.showStage !== undefined && shown.test(text || "")) r.showStage = undefined;
     } catch (e) { log("World Roulette output error: " + e); }
     return { text: text };
   }
