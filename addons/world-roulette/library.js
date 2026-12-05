@@ -58,7 +58,7 @@ const WorldRoulette = (() => {
   const CARD = { title: "World Roulette", type: "settings", keys: GEAR + "world-roulette" + GEAR };
   const WCARD = { title: "Current World", type: "lore", head: "[Current World]" };
   const FAMILIAR = ["Elara", "Aldric", "Lyra", "Kael", "Seraphina", "Auremere", "Whispering Woods", "Rusty Tankard"];
-  const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"]];
+  const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"], ["catalogue", "The Catalogue here"]];
   const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells and anyone who travelled with the player.";
   // the bedroom rule (1.2)
   const BEDROOM = /\b(bed ?room|back ?room|private room|player's room)\b/i;
@@ -257,6 +257,7 @@ const WorldRoulette = (() => {
     r.arrivalTurn = turn();
     r.force = false;
     r.info = { idea: seed[1] };
+    catalogueForm("changing its form to suit the new world");
     r.needInfo = true; r.infoTries = 0;
     setStage(0);
     // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
@@ -294,6 +295,7 @@ const WorldRoulette = (() => {
       "\nTechnology and magic: " + (w.tech || "not yet known") +
       "\nMoney: " + (w.money || "not yet known") +
       "\nWho's in charge: " + (w.rulers || "not yet known") +
+      "\nThe Catalogue here: " + (w.catalogue || "not yet known") +
       "\nDisruption: " + STAGES[r.stage] +
       "\nFamiliar Names spotted: " + ((w.familiar || []).join(", ") || "none yet") +
       "\n" + ONLY_HERE;
@@ -312,17 +314,26 @@ const WorldRoulette = (() => {
     if (c.entry !== text) c.entry = text;
     r.worldWritten = c.entry;
   }
+  // the player's Catalogue card (if the scenario has one) says what it looks like in this world
+  function catalogueForm(form) {
+    const c = storyCards.find(x => x && /^(the )?catalogue$/i.test((x.title || "").trim()));
+    if (!c) return;
+    const line = "Current form: " + form + ".";
+    const e = c.entry || "";
+    if (/^Current form:.*$/m.test(e)) c.entry = e.replace(/^Current form:.*$/m, line);
+    else { const k = e.indexOf("\n["); c.entry = k >= 0 ? e.slice(0, k).replace(/\s+$/, "") + "\n" + line + "\n" + e.slice(k) : e.replace(/\s+$/, "") + "\n" + line; }
+  }
   function spotFamiliar(text) {
     const w = W(); w.familiar = w.familiar || [];
     for (const n of FAMILIAR) if (new RegExp("\\b" + esc(n) + "\\b", "i").test(text) && !w.familiar.includes(n)) w.familiar.push(n);
   }
   // the hidden "world details" turn
-  const TAG = /##\s*(name|tech|money|rulers)\s*\|\s*([^#\n|]+?)\s*##/gi;
+  const TAG = /##\s*(name|tech|money|rulers|catalogue)\s*\|\s*([^#\n|]+?)\s*##/gi;
   function worldTask() {
     const r = R();
     return "\n[WORLD UPDATE - not part of the story. Using the story above, describe the world the shop has just arrived in (its idea: " + (r.arrivalIdea || r.world) + "). " +
-      "Write exactly four lines, each like ##field|value## : ##name|the world's or realm's name as the story gave it (invent one that fits if it hasn't)## " +
-      "##tech|what technology and magic exist here, a few words## ##money|the local currency## ##rulers|who's in charge, rulers or factions## . Only the four tags, no story.]\n";
+      "Write exactly five lines, each like ##field|value## : ##name|the world's or realm's name as the story gave it (invent one that fits if it hasn't)## " +
+      "##tech|what technology and magic exist here, a few words## ##money|the local currency## ##rulers|who's in charge, rulers or factions## ##catalogue|what the player's Catalogue (their ordering tablet, which changes form to suit each world) looks like here, a few words## . Only the five tags, no story.]\n";
   }
 
   /* ---------------- notes for the AI ---------------- */
@@ -331,7 +342,7 @@ const WorldRoulette = (() => {
     if (r.arrivalTurn === turn() && r.arrivalIdea) {
       return "The Closing Bell has fallen silent. The player and the shop have vanished from " + r.prevWorld +
         " and now arrive in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
-        "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. " +
+        "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
         (r.travellers && r.travellers.length
           ? "Inside the player's bedroom at the final toll, " + r.travellers.join(" and ") + " came along with them; nobody and nothing else from the old world did. "
           : "Nobody from the old world came along: no one was in the player's bedroom at the final toll. ") +
@@ -464,11 +475,12 @@ const WorldRoulette = (() => {
         while ((m = TAG.exec(full))) { const v = m[2].trim(); if (v && !/^(unknown|none|n\/a)$/i.test(v)) { w[lc(m[1])] = v; got++; } }
         // done once the name and at least two of the other three are known (a second try fills the gaps)
         if (w.name && ["tech", "money", "rulers"].filter(k => w[k]).length >= 2) r.needInfo = false;
+        if (w.catalogue) catalogueForm(w.catalogue);
         log("World Roulette: world details " + got + " field(s)" + (w.name ? ", " + w.name : ""));
         writeWorldCard();
         return { text: ZW };
       }
-      text = (text || "").replace(/##\s*(name|tech|money|rulers)\s*\|[^#\n]*##/gi, "");   // stray tags in the story
+      text = (text || "").replace(/##\s*(name|tech|money|rulers|catalogue)\s*\|[^#\n]*##/gi, "");   // stray tags in the story
       if (r.on && text) { const n = (W().familiar || []).length; spotFamiliar(text); if (W().familiar.length > n) writeWorldCard(); }
       // once the story shows the Auditors, stop asking
       // (Unstable: the Auditors appear; Critical: they come closer or try a lure)

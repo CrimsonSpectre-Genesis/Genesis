@@ -32,7 +32,7 @@ function turn(x, input, reply) {
   if (input !== null) I(input);
   const c = C("Plot...\n" + story + "\n> " + (input || ""));
   const g = /\[TRACKER UPDATE/.test(c), e = /\[HEART UPDATE/.test(c), w = /\[WORLD UPDATE/.test(c);
-  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##" : "Tilly sighs.");
+  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##\n##catalogue|a brass-bound ledger with ticking gears##" : "Tilly sighs.");
   x.history.push({ text: o });
   return { c, o, hidden: g || e || w, g, e, w };
 }
@@ -124,12 +124,18 @@ ok(R(x).tolls === t0, "Retry does not toll again");
 ok(!x.logs.some(l => /error/i.test(l)), "no errors " + x.logs.filter(l => /error/i.test(l)).join("|"));
 // 8. World Roulette 1.1: the "Current World" card
 x = world(); let seq8 = [];
-for (let i = 0; i < 8; i++) { const r = turn(x, null); seq8.push(r.w ? "W" : r.hidden ? "H" : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
+x.storyCards.push({ title: "The Catalogue", type: "equipment", keys: "Catalogue", entry: "The player's ordering tablet.\nCurrent form: a gilt-edged fairy-tale order book.\n\n[Forge]\nOwner: the player" });
+let jumpNote8 = "";
+for (let i = 0; i < 8; i++) { const r = turn(x, null); if (/brand-new world/.test(r.c)) jumpNote8 = r.c; seq8.push(r.w ? "W" : r.hidden ? "H" : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
 console.log("  turns: " + seq8.join(" "));
 const wcard = card(x, "Current World");
 ok(seq8.includes("W") && seq8.indexOf("W") > seq8.indexOf("J"), "one hidden world-details turn after the jump");
 ok(!/[HW][HW]/.test(seq8.join("")), "never two hidden turns in a row");
 ok(wcard && wcard.type === "lore" && /Name: Gearholm/.test(wcard.entry) && /Technology and magic: steam engines, no magic/.test(wcard.entry) && /Money: brass cogs/.test(wcard.entry) && /Who's in charge: the Guild of Gears/.test(wcard.entry), "Current World card filled in");
+const cat8 = card(x, "The Catalogue").entry;
+ok(/The Catalogue here: a brass-bound ledger with ticking gears/.test(wcard.entry), "Current World card: what the Catalogue looks like here");
+ok(/^Current form: a brass-bound ledger with ticking gears\.$/m.test(cat8) && cat8.match(/Current form/g).length === 1 && /Current form[^\n]*\n\n\[Forge\]/.test(cat8), "the Catalogue card's form changes, above its [Forge] block");
+ok(/The Catalogue, the player's ordering tablet, has changed its form/.test(jumpNote8), "the arrival note says the Catalogue changed form");
 ok(wcard && /^Gearholm, this world, here$/.test(wcard.keys), "card keys: the world's name, this world, here");
 ok(seq8.filter(v => v === "W").length === 1, "only one world-details turn per world");
 const rn8 = turn(x, "> You look around.");
