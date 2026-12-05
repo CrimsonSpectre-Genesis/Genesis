@@ -200,8 +200,14 @@ const WorldRoulette = (() => {
     const bedCard = storyCards.find(c => c && lc(c.title) === "the bedroom");
     const bedKeys = bedCard ? (bedCard.keys || "").split(",").map(k => lc(k)).filter(k => k.length > 3) : [];
     const inBed = v => BEDROOM.test(v || "") || bedKeys.some(k => lc(v).includes(k));
-    const hist = (typeof history !== "undefined" ? history : []).slice(-3).map(h => (h && h.text) || "").join("\n");
-    const lines = hist.split(/(?<=[.!?])\s+|\n+/).filter(l => inBed(l) && !NOT_IN.test(l));
+    // the last few real story entries (hidden update turns are skipped), split into paragraphs
+    const recent = (typeof history !== "undefined" ? history : []).map(h => (h && h.text) || "").filter(t => /[^\s\u200B]/.test(t)).slice(-6);
+    const paras = recent.join("\n").split(/\n+/).filter(p => inBed(p));
+    // a paragraph that mentions the bedroom and the character, unless the sentence naming them says they didn't go in
+    const saidIn = names => paras.some(p => {
+      const hit = p.split(/(?<=[.!?])\s+/).filter(sn => names.some(n => new RegExp("\\b" + esc(n) + "\\b", "i").test(sn)));
+      return hit.length && !hit.every(sn => NOT_IN.test(sn));
+    });
     const out = [];
     for (const c of storyCards) {
       if (!c || !/^(character|characters|npc|person)$/i.test(c.type || "")) continue;
@@ -210,7 +216,7 @@ const WorldRoulette = (() => {
       const loc = field(c.entry || "", "Location") || "";
       if (/^left behind/i.test(loc)) continue;
       const names = [name, name.split(/\s+/)[0]].concat((c.keys || "").split(",").map(k => k.trim())).filter(k => k.length > 2);
-      const said = lines.some(l => names.some(n => new RegExp("\\b" + esc(n) + "\\b", "i").test(l)));
+      const said = saidIn(names);
       if (inBed(loc) || said) out.push(name);
     }
     return out;
@@ -423,8 +429,8 @@ const WorldRoulette = (() => {
       // the arrival goes at the very end as well, with who stayed behind by name, so nobody from the old world turns up
       if (r.arrivalTurn === t && r.arrivalIdea) {
         const gone = (r.leftBehind || []).slice(0, 12);
-        text = text.replace(/\s+$/, "") + "\n[In this reply: the jump. Only the player" + (r.travellers && r.travellers.length ? ", " + r.travellers.join(", ") : "") +
-          ", Tilly and Mortise arrive in the new world. " + (gone.length ? "Left behind in " + r.prevWorld + " and NOT here: " + gone.join(", ") + ". Do not show or mention them in the new world. " : "") +
+        text = text.replace(/\s+$/, "") + "\n[In this reply: the jump. The only ones present in the new world are the player" + (r.travellers && r.travellers.length ? ", " + r.travellers.join(", ") : "") +
+          ", Tilly and Mortise. " + (gone.length ? "Everyone else stayed behind in " + r.prevWorld + " and is gone from the story: " + gone.join(", ") + " are NOT here, so do not write them in the new world. " : "") +
           "The travellers are dizzy and disoriented" + (r.sick ? "; " + r.sick + " is sick" : "") + ".]\n";
       }
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";

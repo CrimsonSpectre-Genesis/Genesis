@@ -191,7 +191,15 @@ ok(/^left behind in The Kingdom of Ever-After$/.test(loc("Humpty Dumpty")) && /^
 ok(loc("Mortise") === "the Emporium", "Mortise is part of the shop: untouched");
 ok(/Party: (Elena, Puss in Boots|Puss in Boots, Elena)/.test(card(x, "Current Scene").entry) && /Location: the Bedroom/.test(card(x, "Current Scene").entry), "Current Scene: travellers in the party, in the Bedroom");
 ok(/dizzy and disoriented; the player is sick/.test(rj9.c) && /Tilly and Mortise[^.]*unaffected/.test(rj9.c), "dizzy, someone sick (forced), Tilly and Mortise unaffected");
-ok(/\[In this reply: the jump\. Only the player, (Elena, Puss in Boots|Puss in Boots, Elena), Tilly and Mortise arrive[^\]]*NOT here: [^\]]*Humpty Dumpty[^\]]*\]\s*$/.test(rj9.c), "arrival line at the very end names who stayed behind");
+ok(/\[In this reply: the jump\. The only ones present in the new world are the player, (Elena, Puss in Boots|Puss in Boots, Elena), Tilly and Mortise\.[^\]]*Humpty Dumpty[^\]]*NOT here[^\]]*\]\s*$/.test(rj9.c), "arrival line at the very end names who stayed behind");
+// the live-test case: the bedroom paragraph several turns back, a hidden turn in between, "bed" not "bedroom" in the sentence with the name
+{
+  const y = world();
+  y.storyCards.push({ title: "Humpty Dumpty", type: "character", keys: "Humpty, Humpty Dumpty", entry: "A nervous egg.\n\n[Status]\nLocation: under the Emporium's counter" });
+  turn(y, "> You carry Humpty Dumpty through the door behind the counter into your bedroom.", "The bedroom welcomes you with gingerbread furniture. \"I'm being kidnapped!\" Humpty wails as you deposit him onto the bed.\n\nBehind you, the door stands open.");
+  turn(y, null, "The Bell tolls again."); turn(y, "/update"); let rj; for (let i = 0; i < 4; i++) { rj = turn(y, null); if (/brand-new world/.test(rj.c)) break; }
+  ok(/Location: the Bedroom/.test(card(y, "Humpty Dumpty").entry), "Humpty carried into the bedroom 3 turns earlier still travels");
+}
 ok(/Only characters in the Bedroom at the final toll travel with you/.test(card(x, "World Roulette").entry), "World Roulette card states the bedroom rule");
 // next jump: those left behind stay left behind; nobody in the bedroom -> nobody comes
 x.Math.random = () => 0.9;
