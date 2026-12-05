@@ -33,8 +33,9 @@
    Uses no AI turns of its own: it only adds a short note near the end of
    what the AI reads, and skips Genesis's and Ember's hidden update turns.
    The note repeats the world's idea every turn (so the story doesn't drift
-   away from it), and the first story turn at Unstable and at Critical asks
-   the AI to show the Auditors arriving / closing in right away.
+   away from it). When Disruption reaches Unstable or Critical, a line at
+   the very end asks the AI to show the Auditors arriving / closing in,
+   until the story does (at most 3 turns).
    ================================================================== */
 
 const WorldRoulette = (() => {
@@ -206,18 +207,14 @@ const WorldRoulette = (() => {
     }
     // the world's idea every turn, so the AI doesn't drift away from it
     const here = "This world: " + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (r.world || "unknown")) + ". ";
-    // the first story turn at Unstable or Critical: make sure the AI shows it happening
-    const now = r.announceTurn === turn();
     switch (r.stage) {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
         return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
           "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
       }
-      case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos." +
-        (now ? " Show it in this reply: a proxy or lure aimed at the player appears right now, and the grey figures are closer than before." : "");
-      case 3: return here + "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside." +
-        (now ? " Show it in this reply: the Auditors arrive for the first time in this world, tall grey-coated figures with ledgers whose faces nobody can remember, silently watching the shop." : "");
+      case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";
+      case 3: return here + "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside.";
       case 2: return here + "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power.";
       case 1: return here + "Disruption is Noticed: word about the strange new shop is spreading.";
       default: return here + "Disruption is Calm: hardly anyone knows the shop exists.";
@@ -276,18 +273,27 @@ const WorldRoulette = (() => {
           if (r.tolls <= 0) jump();
         }
       }
-      // first story turn at Unstable or Critical in this world: announce it once
-      if ((r.stage === 3 || r.stage === 4) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.announceTurn = t; }
+      // reaching Unstable or Critical in this world: ask the AI to show the Auditors, until the story does (at most 3 turns)
+      if ((r.stage === 3 || r.stage === 4) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
+      if (r.showStage !== undefined && (r.showStage !== r.stage || t > r.showUntil)) r.showStage = undefined;
       writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
 
       const note = "\n[World Roulette: " + stageNote() + "]\n";
       const i = text.lastIndexOf("\n");
       text = (i > 0 && text.length - i <= CFG.noteWindow) ? text.slice(0, i) + note + text.slice(i) : text.replace(/\s+$/, "") + note;
+      // the "show it now" line goes at the very end, where the AI follows it best
+      if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
+      if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
       return { text: text };
     } catch (e) { log("World Roulette context error: " + e); return { text: text }; }
   }
 
   function Output(text) {
+    try {
+      const r = R();
+      // once the story shows the Auditors, stop asking
+      if (r.showStage !== undefined && /auditor|gr[ae]y[- ]coat|ledger/i.test(text || "")) r.showStage = undefined;
+    } catch (e) { log("World Roulette output error: " + e); }
     return { text: text };
   }
 

@@ -7,7 +7,7 @@ New add-on in `addons/world-roulette/`, written in the storyboard chat for The E
 - "World Roulette" settings card: on/off, Current world, Disruption, Auto rise, Worlds visited. Commands: `/disruption up|down|<stage>`, `/bell`.
 - Uses no AI turns; skips Genesis's ("[TRACKER UPDATE") and Ember's ("[HEART UPDATE") hidden turns; a Retry doesn't toll again.
 - Review changes: on a jump, Genesis's Current Scene goes back to the Emporium with no party (customers from the old world no longer follow); its own section on the Genesis Commands card; `/bell` described as jumping on that turn (as the code does); run order with Ember documented (Genesis, Ember, World Roulette).
-- After the playtests: the note now repeats the world's idea every turn (worlds drifted, e.g. a Cold War city turning cyberpunk), and the first story turn at Unstable and at Critical tells the AI to show the Auditors arriving / closing in right away (they stayed off-screen).
+- After the playtests: the note now repeats the world's idea every turn (worlds drifted, e.g. a Cold War city turning cyberpunk), and when Disruption reaches Unstable or Critical a line at the very end of the context asks the AI to show the Auditors arriving / closing in, until the story mentions them (at most 3 turns); they used to stay off-screen.
 - Tests: `addons/world-roulette/tests/test.js` (with Genesis Beta 1.2 and Ember 1.2.1).
 
 ## Genesis Beta 1.2, standalones 1.2, Ember 1.2.1 (5 December 2026)

@@ -79,19 +79,22 @@ ok(R(x).stage === 3 && /the Auditors have arrived/.test(r4.c), "/disruption unst
 const before = R(x).world; const r5 = turn(x, "/bell");
 ok(R(x).world !== before && /brand-new world/.test(r5.c), "/bell: the shop jumps on this turn");
 
-// 4b. the first Unstable turn asks the AI to show the Auditors; later turns don't; the world idea stays in every note
+// 4b. Unstable/Critical: a line at the very end asks the AI to show the Auditors, until the story does; the world idea stays in every note
 x = world(); for (let i = 0; i < 5; i++) turn(x, "> wait");     // jumped, now Calm in a new world
 const idea = x.state.roulette.arrivalIdea;
 let rn = turn(x, "> wait");
 ok(rn.c.includes("This world: " + idea), "the world idea is repeated in a later turn's note");
-rn = turn(x, "/disruption unstable");
-ok(/Show it in this reply: the Auditors arrive/.test(rn.c), "first Unstable turn: show the Auditors arriving");
+rn = turn(x, "/disruption unstable", "Snow falls on the longships.");
+ok(/\[In this reply: the Auditors arrive[^\]]*\]\s*$/.test(rn.c), "Unstable: 'show the Auditors' line at the very end");
+rn = turn(x, "> wait", "Three grey-coated figures with ledgers watch the door.");
+ok(/In this reply: the Auditors arrive/.test(rn.c), "still asked while the story hasn't shown them");
 rn = turn(x, "> wait");
-ok(!/Show it in this reply/.test(rn.c) && /Auditors have arrived/.test(rn.c), "next turn: no repeat of the one-time line");
-rn = turn(x, "/disruption up");
-ok(/Show it in this reply: a proxy or lure/.test(rn.c), "first Critical turn: a proxy or lure shows up");
-x.W.Context(x.GC("Plot...\n> again").text);
-ok(/Show it in this reply/.test(x.W.Context(x.GC("Plot...\n> again").text).text), "a Retry of that turn keeps the line");
+ok(!/In this reply/.test(rn.c) && /Auditors have arrived/.test(rn.c), "stops once the story shows them");
+rn = turn(x, "/disruption up", "Nothing much happens.");
+while (rn.hidden) rn = turn(x, "> wait", "Nothing much happens.");
+ok(/In this reply: the Auditors close in/.test(rn.c), "Critical: 'close in' line" + (rn.hidden ? " (hidden turn)" : "") + " stage " + x.state.roulette.stage + " show " + x.state.roulette.showStage);
+for (let i = 0; i < 4; i++) turn(x, "> wait", "Nothing."); rn = turn(x, "> wait"); while (rn.hidden) rn = turn(x, "> wait");
+ok(!/In this reply/.test(rn.c), "gives up after 3 turns if the story never shows them");
 const x0 = world(); const r0 = turn(x0, "> hi");
 ok(r0.c.includes("This world: The Kingdom of Ever-After"), "the author's starting world is named in the note");
 
