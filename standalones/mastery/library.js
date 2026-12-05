@@ -1,5 +1,10 @@
 /* =====================================================================
-   MASTERY ENGINE : GENESIS 1.0  (Genesis Core + Mastery Engine; built from Genesis Beta 1.1)
+   MASTERY ENGINE : GENESIS 1.2  (Genesis Core + Mastery Engine; built from Genesis Beta 1.2)
+   Beta 1.2: fewer hidden turns. A hidden update never follows another hidden update
+   (except /update), an update with at least one real change counts as done, and an
+   empty one is tried again only once, two story turns later (if that fails too, the
+   next update waits twice as long). With the Character Engine off, updates no longer
+   run every 3 turns forever (the scene setup only applies to the Character Engine).
    Beta 1.1: Mastery Engine (off by default), fuller character cards (Location, Outfit,
    Equipment, Mood and ties to other characters are filled in; "none" only stays where
    a card set it on purpose), and a "Genesis Commands" card listing every command.
@@ -122,6 +127,7 @@ const TRACK = {
   every: 10,                      // run a tracker check every N turns
   noteWindow: 1500,               // the scene note goes before the last paragraph only if it is this close to the end
   showSceneEachTurn: true,        // add a 1-line "Current scene" note every turn
+  retryGap: 2,                    // an empty update is tried once more, this many story turns later
   setupEvery: 3,                  // until player + location are known, check every N turns
   characterType: "character",     // type used for cards the script creates
   characterTypes: ["character", "npc", "companion"],  // card types that get a status block
@@ -238,22 +244,31 @@ function currentTurn() {
   return (typeof info !== "undefined" && info && info.actionCount) || history.length || 0;
 }
 function sceneIncomplete() {
+  if (!engineOn("character")) return false;      // only the Character Engine sets up the scene
   const sc = readScene(findCard(TRACK.sceneTitle));
   return !sc.loc;
 }
 // A tracker update uses one AI turn (it shows nothing in the story), so automatic
 // updates wait for a turn where the player pressed Continue instead of typing.
 // If nobody presses Continue, an update is forced after twice the interval.
+// the previous turn was a hidden update (Genesis or an add-on such as Ember): its text is only a zero-width space
+function lastTurnHidden() {
+  const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+  return !!h && typeof h.text === "string" && h.text.includes("\u200B") && !/[^\s\u200B]/.test(h.text);
+}
 function isCheckTurn() {
   const t = currentTurn();
   const typed = !!T().typedThisTurn;
   T().typedThisTurn = false;
-  if (T().forceCheck || T().pendingCheck) return true;
-  if (T().retryCheck && !typed) return true;      // last update came back almost empty: retry on Continue
+  if (T().forceCheck) return true;                // /update: right away
   const last = T().lastCheckTurn || 0;
+  if (t - last <= 1 || lastTurnHidden()) return false;   // never two hidden turns in a row (ours or an add-on's)
+  if (T().pendingCheck) return true;
+  if (T().retryCheck) return !typed && t >= (T().retryAt || 0);   // empty update: one retry, a little later
   // still setting up: check often; characters with blank fields: check at half the interval
-  const every = sceneIncomplete() ? TRACK.setupEvery
+  const base = sceneIncomplete() ? TRACK.setupEvery
     : engineOn("character") && needsStartingStatus().length ? Math.max(TRACK.setupEvery, Math.ceil(TRACK.every / 2)) : TRACK.every;
+  const every = T().failStreak ? base * 2 : base;   // after an update failed twice: wait twice as long
   const since = t - last;
   if (since < every) return false;
   return !typed || since >= every * 2;
@@ -1698,12 +1713,8 @@ function autoManager() {
 
   if (full) {
     T().lastFullCheck = currentTurn();
-    // 5) an update that came back empty twice: one more try on the next Continue
-    const last = T().lastCheckTurn || 0;
-    if (last && (T().lastGoodUpdate || 0) < last && !T().retryCheck && !T().pendingCheck && !T().forceCheck && T().caughtUp !== last) {
-      T().retryCheck = true; T().retries = 1; T().caughtUp = last;
-      genesisLog("the last update failed; trying again on the next Continue");
-    }
+    // 5) a failed update is retried once by the output script; after that it waits
+    //    for the next scheduled update (no extra hidden turns)
     // 6) Mind Engine switched on mid-story: party members get their [Mind] section
     if (engineOn("mind")) {
       for (const n of sc.party) {
@@ -1982,10 +1993,17 @@ function TrackerOutput(text) {
     const tags = text.match(TAG_RE) || [];
     if (trackerTurn || tags.length) log("Tracker: " + tags.length + " tag(s) " + tags.join(" "));
     if (trackerTurn) {
-      // the AI sometimes stops after a tag or two: try again on the next Continue (at most twice)
+      // a tag with a real value counts; an empty update ("Scene|loc|") is tried once more,
+      // a couple of story turns later, then waits for the next scheduled update
       const real = tags.filter(t => !/\|\s*(?:@@|\]\])$/.test(t) && !/^@@Scene\|player\|/i.test(t)).length;
-      if (real < 2 && (T().retries || 0) < 2) { T().retryCheck = true; T().retries = (T().retries || 0) + 1; log("Tracker: update came back almost empty, will retry on Continue"); }
-      else { T().retryCheck = false; T().retries = 0; if (real >= 2) T().lastGoodUpdate = currentTurn(); }
+      if (real >= 1) { T().retryCheck = false; T().retries = 0; T().failStreak = 0; T().lastGoodUpdate = currentTurn(); }
+      else if ((T().retries || 0) < 1) {
+        T().retryCheck = true; T().retries = 1; T().retryAt = (T().lastCheckTurn || 0) + 1 + TRACK.retryGap;
+        log("Tracker: update came back empty, one retry in " + TRACK.retryGap + " turns");
+      } else {
+        T().retryCheck = false; T().retries = 0; T().failStreak = (T().failStreak || 0) + 1;
+        genesisLog("an update came back empty twice; waiting for the next scheduled update");
+      }
     }
     T().joinedNow = []; T().lastRef = {};
     text = text.replace(TAG_RE, (_, n, f, v) => { applyUpdate(n, f, v); return ""; });

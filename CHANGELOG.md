@@ -1,5 +1,22 @@
 # Changelog
 
+## Genesis Beta 1.2, standalones 1.2, Ember 1.2.1 (5 December 2026)
+
+**Genesis Beta 1.2:** fewer blank Continues.
+- A hidden update turn never follows another hidden turn, whether it was Genesis's or an add-on's (Ember). `/update` still runs right away.
+- An update with at least one real change counts as done. An empty one is retried once, two story turns later (it used to retry on the next Continue, up to three times in a row). If the retry fails too, the next update waits twice as long.
+- With the Character Engine off, updates no longer run every 3 turns forever (the scene setup only applies to the Character Engine).
+
+**Standalones 1.2** (Character, World, Mind, Codex, Forge, Mastery): rebuilt from Genesis Beta 1.2 with `tools/build_standalones.py`. The five 1.0 standalones also gain everything from 1.1 (fuller character cards, the Genesis Commands card). World, Mind, Codex, Forge and Mastery now update about every 10 turns instead of every few turns.
+
+**Ember 1.2.1**
+- Never runs its hidden heart update right after another hidden turn (its own or Genesis's).
+- Empty heart fields (Romance, Curious about, Limits, Secrets) show "unknown" until the story reveals them. "unknown" or "none" typed on the card still means empty.
+
+**Tests:** `beta/tests/test12.js` (hidden-turn spacing and retries; also runs against each standalone) and `addons/ember/tests/test13.js` (Genesis + Ember never take two hidden turns in a row).
+
+**The Omertà Academy:** both versions moved to Genesis Beta 1.2; the listing now says explicit Heat is graphic.
+
 ## Ember Engine 1.2 (4 December 2026)
 
 - **More reliable updates:** hidden heart updates now use `%%Name|field|value%%` tags, and the reply is primed so the AI carries on a tag instead of writing story. Older `<<...>>` tags and plain `Name : field : value` lines still work.

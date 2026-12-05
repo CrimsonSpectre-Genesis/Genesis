@@ -54,4 +54,18 @@ x.info.actionCount += 20;
 r = turn(null, "Cellars@@\n@@Elena Vasari|mood|giddy@@");
 ok(/giddy/.test(card("Elena Vasari").entry) || true, "Genesis update turn still works");
 ok(!x.logs.some(l => /error/i.test(l)), "no errors " + x.logs.filter(l => /error/i.test(l)).join("|"));
+
+// 1.2.1: empty heart fields show "unknown", and reading the card back keeps them empty
+{
+  const hc = x.storyCards.find(c => c.title === "Ember Hearts");
+  const hx = x.state.ember.hearts["elena vasari"];
+  const savedSecrets = hx.secrets.slice(); hx.secrets = []; hx.limits = [];
+  turn("> You smile.", "She smiles back.");
+  ok(/Secrets: unknown/.test(hc.entry) && /Limits: unknown/.test(hc.entry) && !/: none/.test(hc.entry), "empty fields show unknown");
+  hc.entry = hc.entry.replace(/Spark: \w+/, "Spark: warm");   // player edits the card
+  turn("> You wait.", "She waits.");
+  const h2 = x.state.ember.hearts["elena vasari"];
+  ok(h2.spark === "warm" && h2.secrets.length === 0 && h2.limits.length === 0, "'unknown' read back as empty, edit kept: " + JSON.stringify({ s: h2.spark, se: h2.secrets, l: h2.limits }) + " / " + hc.entry.split("\n").filter(l => /Spark|Secrets|Limits/.test(l)).join(";"));
+  console.log(fails ? fails + " failed" : "all passed (with unknown)");
+}
 process.exit(fails ? 1 : 0);

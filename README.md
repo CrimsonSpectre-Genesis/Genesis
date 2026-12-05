@@ -8,17 +8,19 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 
 | Folder | Script | What it does |
 |---|---|---|
-| `beta/` | **Genesis Beta 1.1** | Genesis Core + Character, World, Mind, Codex, Forge and Mastery engines, each with its own switch (Mastery starts off). |
-| `standalones/character/` | **Character Engine : Genesis** | Genesis Core + Character Engine only. |
-| `standalones/world/` | **World Engine : Genesis** | Genesis Core + World Engine only. |
-| `standalones/mind/` | **Mind Engine : Genesis** | Genesis Core + Mind Engine only. |
-| `standalones/codex/` | **Codex Engine : Genesis** | Genesis Core + Codex Engine only. |
-| `standalones/forge/` | **Forge Engine : Genesis** | Genesis Core + Forge Engine only. |
-| `standalones/mastery/` | **Mastery Engine : Genesis** | Genesis Core + Mastery Engine only. |
-| `addons/ember/` | **Ember Engine : Genesis Add-on 1.2** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
+| `beta/` | **Genesis Beta 1.2** | Genesis Core + Character, World, Mind, Codex, Forge and Mastery engines, each with its own switch (Mastery starts off). |
+| `standalones/character/` | **Character Engine : Genesis 1.2** | Genesis Core + Character Engine only. |
+| `standalones/world/` | **World Engine : Genesis 1.2** | Genesis Core + World Engine only. |
+| `standalones/mind/` | **Mind Engine : Genesis 1.2** | Genesis Core + Mind Engine only. |
+| `standalones/codex/` | **Codex Engine : Genesis 1.2** | Genesis Core + Codex Engine only. |
+| `standalones/forge/` | **Forge Engine : Genesis 1.2** | Genesis Core + Forge Engine only. |
+| `standalones/mastery/` | **Mastery Engine : Genesis 1.2** | Genesis Core + Mastery Engine only. |
+| `addons/ember/` | **Ember Engine : Genesis Add-on 1.2.1** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
 | `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |
 
 Each script folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`. The example folder holds story cards and plot text instead.
+
+The standalones are built from `beta/library.js` with `python3 tools/build_standalones.py`. Tests: `node beta/tests/test11.js`, `node beta/tests/test12.js` and `node addons/ember/tests/<file>.js`.
 
 ## The engines
 

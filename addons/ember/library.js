@@ -1,5 +1,8 @@
 /* ==================================================================
-   EMBER ENGINE 1.2  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.2.1  -  a Genesis support script (add-on)
+   1.2.1: never runs a hidden update right after another hidden turn
+   (its own or Genesis's), so players never hit two blank Continues in a row.
+   Empty heart fields show "unknown" until the story reveals them.
    1.2: hidden updates use %%Name|field|value%% tags (AI Dungeon strips < >),
    and the AI's reply starts with the first tag already begun, so it
    writes tags instead of story or summaries.
@@ -90,7 +93,7 @@ const Ember = (() => {
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const hasName = (text, name) => !!name && new RegExp("(^|[^\\w])" + esc(name) + "($|[^\\w])", "i").test(text);
   const isYou = s => ["you", "your", "yourself", "me", "i", "player", "the player"].includes(lc(s)) || (!!lc(s) && playerAliases().includes(lc(s)));
-  const listOf = s => (s || "").split(/\s*[;,]\s*/).map(x => x.trim()).filter(x => x && !/^(none|nothing|n\/a|-+)$/i.test(x));
+  const listOf = s => (s || "").split(/\s*[;,]\s*/).map(x => x.trim()).filter(x => x && !/^(none|nothing|unknown|not yet known|n\/a|\?+|-+)$/i.test(x));
 
   /* ---------------- safeguards: who counts as under 18 ---------------- */
   const MINOR_WORDS = new RegExp("\\b(child|children|kid|kids|kiddo|toddler|infant|baby girl|baby boy|minor|underage|under-age|" +
@@ -313,11 +316,11 @@ const Ember = (() => {
       e += "\n\n" + h.name +
         "\nNature: " + (h.nature || "unknown") +
         "\nExperience: " + expShown(h) +
-        "\nRomance: " + (romanceText(h) || "none") +
+        "\nRomance: " + (romanceText(h) || "unknown") +
         "\nSpark: " + (h.spark || "cool") +
-        "\nCurious about: " + (h.curious.join(", ") || "none") +
-        "\nLimits: " + (h.limits.join(", ") || "none") +
-        "\nSecrets: " + (h.secrets.join(", ") || "none");
+        "\nCurious about: " + (h.curious.join(", ") || "unknown") +
+        "\nLimits: " + (h.limits.join(", ") || "unknown") +
+        "\nSecrets: " + (h.secrets.join(", ") || "unknown");
     }
     if (blocked().length) e += "\n\nNever part of romance (under 18): " + blocked().map(cap).join(", ");
     return e;
@@ -539,7 +542,10 @@ const Ember = (() => {
       // 1) a hidden heart update turn
       const last = E().lastUpdate || 0;
       const due = romance && (Object.keys(H()).length ? t - last >= CFG.every : t - last >= CFG.firstAfter);
-      if (E().force || (due && !E().typed)) {
+      // never right after a hidden turn (Genesis's or our own): wait for the next Continue
+      const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+      const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
+      if (E().force || (due && !E().typed && !afterHidden)) {
         E().force = false;
         E().emberTurn = true;
         const known = Object.values(H()).slice(0, 6).map(h => h.name + ": " + (h.nature || "?") + (romanceText(h) ? "; " + romanceText(h) : "") + "; spark " + h.spark).join(" / ");

@@ -1,5 +1,13 @@
 /* =====================================================================
-   WORLD ENGINE : GENESIS 1.0  (Genesis Core + World Engine; built from Genesis Beta 1.0)
+   WORLD ENGINE : GENESIS 1.2  (Genesis Core + World Engine; built from Genesis Beta 1.2)
+   Beta 1.2: fewer hidden turns. A hidden update never follows another hidden update
+   (except /update), an update with at least one real change counts as done, and an
+   empty one is tried again only once, two story turns later (if that fails too, the
+   next update waits twice as long). With the Character Engine off, updates no longer
+   run every 3 turns forever (the scene setup only applies to the Character Engine).
+   Beta 1.1: Mastery Engine (off by default), fuller character cards (Location, Outfit,
+   Equipment, Mood and ties to other characters are filled in; "none" only stays where
+   a card set it on purpose), and a "Genesis Commands" card listing every command.
    1.1: no twin cards for one place/item/creature (old twins are merged), items
    never become places, gear keeps one entry per item, weapons move from outfit
    to gear, new characters get a full starting status, Retry never comes back blank.
@@ -44,8 +52,13 @@
    (made by the player or the AI) get their own cards with Owner, Type,
    Condition, Where, Abilities and History. Ordinary gear is ignored.
 
+   MASTERY ENGINE (off by default): a [Mastery] section on character cards tracks
+   Skills, Magic, Powers and Abilities, learned, improved or lost as the story goes.
+   Each of the four parts has its own switch on the "Genesis Engine" card.
+
    GENESIS ENGINE SWITCHES: a "Genesis Engine" story card lets players turn
-   each engine on or off.
+   each engine on or off. A "Genesis Commands" card lists every command
+   (it is for reference only and never affects the story).
 
    Plays nicely with other scripts: it only touches its own kinds of cards and
    never uses a turn another script is using for its own AI task.
@@ -91,6 +104,12 @@
    Codex Engine
      Iron Guild | faction | A ruthless merchant league.
      Iron Guild | fact+ | They control the north harbour.
+   Mastery Engine   (a level in brackets is optional)
+     Kai | skill+ | lockpicking (skilled)     Kai | skill- | lockpicking
+     Mara | magic+ | fire magic (adept)       Mara | power+ | sees in the dark
+     Mara | ability+ | perfect memory
+   Use "none" when you type it yourself to set a field to none on purpose:
+     /track Mara | gear | none
    Forge Engine
      Moonblade | item | A silver dagger forged in Blackreef.
      Moonblade | owner | Rhea         Moonblade | type | weapon
@@ -108,6 +127,7 @@ const TRACK = {
   every: 10,                      // run a tracker check every N turns
   noteWindow: 1500,               // the scene note goes before the last paragraph only if it is this close to the end
   showSceneEachTurn: true,        // add a 1-line "Current scene" note every turn
+  retryGap: 2,                    // an empty update is tried once more, this many story turns later
   setupEvery: 3,                  // until player + location are known, check every N turns
   characterType: "character",     // type used for cards the script creates
   characterTypes: ["character", "npc", "companion"],  // card types that get a status block
@@ -133,6 +153,11 @@ const TRACK = {
   forgePerUpdate: 3,              // at most N new equipment cards per update
   keepAbilities: 6,
   keepHistory: 5,
+  // Mastery Engine
+  keepMastery: 8,                 // entries kept per part (Skills, Magic, Powers, Abilities)
+  // fuller cards: unknown status fields show this until the AI fills them in
+  pending: "not yet known",
+  fillAsks: 3,                    // updates that ask for a character's missing status
   // ordinary gear: a lone word like this is never a special named item
   plainGear: /^(the\s+)?(sword|dagger|knife|axe|spear|bow|crossbow|shield|helmet|armou?r|mail|cloak|coat|robe|boots?|gloves?|hat|ring|amulet|necklace|staff|wand|club|mace|hammer|rope|torch|lantern|pack|bag|ship|boat|cart|wagon|car|bike|gun|pistol|rifle|blade|bracers?|belt|tunic|dress|shirt|trousers|pants)s?$/i,
   // text that shows another script is running its own AI task this turn
@@ -152,12 +177,14 @@ const T = () => (state.autoTracker = state.autoTracker || {});
 
 const ALIASES = { location: "loc", equipment: "gear", injuries: "injury", relationship: "rel",
   events: "event", rumors: "rumor", abilities: "ability", effect: "ability", effects: "ability", owners: "owner", rumour: "rumor", rumours: "rumor", thoughts: "thought",
-  memories: "memory", facts: "fact", goals: "goal" };
+  memories: "memory", facts: "fact", goals: "goal",
+  skills: "skill", spell: "magic", spells: "magic", powers: "power", talent: "ability", talents: "ability" };
 // which engine each tag field belongs to (anything else is the Character Engine)
 const FIELD_ENGINE = { condition: "world", control: "world", event: "world", rumor: "world", confirm: "world",
   goal: "mind", thought: "mind", memory: "mind",
   faction: "codex", creature: "codex", lore: "codex", fact: "codex",
-  item: "forge", equipment: "forge", owner: "forge", type: "forge", where: "forge", ability: "forge", history: "forge" };
+  item: "forge", equipment: "forge", owner: "forge", type: "forge", where: "forge", ability: "forge", history: "forge",
+  skill: "mastery", magic: "mastery", power: "mastery" };
 // fields the Forge Engine understands when the name is an equipment card
 const FORGE_FIELDS = ["item", "equipment", "owner", "type", "where", "ability", "history", "condition", "fact", "desc", "description", "loc"];
 const KNOWN_FIELDS = [...Object.keys(FIELD_ENGINE), "loc", "name", "rename", "outfit", "gear", "injury", "mood", "rel", "desc", "description",
@@ -198,7 +225,7 @@ const ROLE_WORDS = ["stranger", "man", "woman", "guard", "guards", "sailor", "so
   "keeper", "innkeep", "owner", "clerk", "vendor", "waiter", "waitress", "maid", "servant", "farmer", "hunter",
   "healer", "elder", "chief", "leader", "boss", "lad", "lass", "patron", "patrons", "customer", "drunk", "beggar"];
 // engine section words are never a character's name ("Mind", "Status", ...)
-const SECTION_WORD = /^(mind|minds|status|world|codex|forge|scene|lore|character|characters|equipment|special equipment|places?)$/i;
+const SECTION_WORD = /^(mind|minds|status|world|codex|forge|mastery|scene|lore|character|characters|equipment|special equipment|places?)$/i;
 function isRealName(n) {
   const x = lc(n);
   if (!x || isYou(x) || NOT_NAME_START.test(x) || SECTION_WORD.test(x)) return false;
@@ -217,20 +244,31 @@ function currentTurn() {
   return (typeof info !== "undefined" && info && info.actionCount) || history.length || 0;
 }
 function sceneIncomplete() {
+  if (!engineOn("character")) return false;      // only the Character Engine sets up the scene
   const sc = readScene(findCard(TRACK.sceneTitle));
   return !sc.loc;
 }
 // A tracker update uses one AI turn (it shows nothing in the story), so automatic
 // updates wait for a turn where the player pressed Continue instead of typing.
 // If nobody presses Continue, an update is forced after twice the interval.
+// the previous turn was a hidden update (Genesis or an add-on such as Ember): its text is only a zero-width space
+function lastTurnHidden() {
+  const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+  return !!h && typeof h.text === "string" && h.text.includes("\u200B") && !/[^\s\u200B]/.test(h.text);
+}
 function isCheckTurn() {
   const t = currentTurn();
   const typed = !!T().typedThisTurn;
   T().typedThisTurn = false;
-  if (T().forceCheck || T().pendingCheck) return true;
-  if (T().retryCheck && !typed) return true;      // last update came back almost empty: retry on Continue
+  if (T().forceCheck) return true;                // /update: right away
   const last = T().lastCheckTurn || 0;
-  const every = sceneIncomplete() ? TRACK.setupEvery : TRACK.every;
+  if (t - last <= 1 || lastTurnHidden()) return false;   // never two hidden turns in a row (ours or an add-on's)
+  if (T().pendingCheck) return true;
+  if (T().retryCheck) return !typed && t >= (T().retryAt || 0);   // empty update: one retry, a little later
+  // still setting up: check often; characters with blank fields: check at half the interval
+  const base = sceneIncomplete() ? TRACK.setupEvery
+    : engineOn("character") && needsStartingStatus().length ? Math.max(TRACK.setupEvery, Math.ceil(TRACK.every / 2)) : TRACK.every;
+  const every = T().failStreak ? base * 2 : base;   // after an update failed twice: wait twice as long
   const since = t - last;
   if (since < every) return false;
   return !typed || since >= every * 2;
@@ -329,7 +367,7 @@ function trackedCharCard(name, create) {
 // ---- card sections ----
 // A card is: the description (body), then engine sections in this order:
 //   [Status] (Character Engine)  [Mind] (Mind Engine)  [World] (World Engine)  [Codex] (Codex Engine)  [Forge] (Forge Engine)
-const SECTIONS = ["[Status]", "[Mind]", "[World]", "[Codex]", "[Forge]"];
+const SECTIONS = ["[Status]", "[Mind]", "[Mastery]", "[World]", "[Codex]", "[Forge]"];
 function splitCard(entry) {
   entry = entry || "";
   const pos = SECTIONS.map(h => [h, entry.indexOf(h)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]);
@@ -348,7 +386,7 @@ function readFields(text, labels) {
   for (const l of labels) {
     const m = (text || "").match(new RegExp("^" + l + ":[ \\t]*(.*)$", "mi"));
     const v = m ? m[1].trim() : "";
-    o[l] = lc(v) === "none" ? "" : v;
+    o[l] = lc(v) === "none" || lc(v) === TRACK.pending ? "" : v;
   }
   return o;
 }
@@ -440,14 +478,47 @@ function needsDescription() {
     .map(c => c.title).slice(0, 8);
 }
 
-// new characters that still need their starting status (outfit, gear, mood),
-// asked for at most 3 updates each
+// FULLER CARDS: every character's Location, Outfit, Equipment, Mood and ties to
+// other characters get filled in with something believable. A field stays "none"
+// only where a card set it on purpose (or the AI was asked TRACK.fillAsks times).
+const keepNoneOf = card => ((T().keepNone || {})[lc(card.title)] || []);
+const FILL_FIELDS = ["loc", "outfit", "gear", "mood", "rel"];
+function missingStatus(c) {
+  const st = readStatus(c.entry), keep = keepNoneOf(c);
+  const pl = lc(readScene(findCard(TRACK.sceneTitle)).player || "");
+  // ties to other characters: only once there is someone else (not the player) to know
+  const others = storyCards.some(o => o !== c && isCharCard(o) && lc(o.title) && lc(o.title) !== pl && !isYou(o.title) && !isUntracked(o.title));
+  return FILL_FIELDS.filter(k => !st[k] && !keep.includes(k) && (k !== "rel" || others));
+}
+// characters that still have blanks, asked for at most TRACK.fillAsks updates each
 function needsStartingStatus() {
   const asked = (T().statusAsked = T().statusAsked || {});
   return storyCards
-    .filter(c => isCharCard(c) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && (asked[lc(c.title)] || 0) < 3)
-    .filter(c => { const st = readStatus(c.entry); return !st.outfit || !st.mood; })
-    .map(c => c.title).slice(0, 6);
+    .filter(c => isCharCard(c) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && (asked[lc(c.title)] || 0) < TRACK.fillAsks)
+    .filter(c => missingStatus(c).length)
+    .map(c => c.title).slice(0, 5);
+}
+// a creator's own card that says "Equipment: none" (etc.) means none on purpose:
+// remember it the first time the card is seen, before the engines touch it
+function noticeCreatorCards() {
+  const seen = (T().seen = T().seen || {});
+  if (!T().v11) {
+    T().v11 = true;
+    // an adventure started on an older version: its "none"s were written by the engine
+    if (T().lastTurnKey || (T().made || []).length) storyCards.forEach(c => { if (isCharCard(c)) seen[lc(c.title)] = 1; });
+  }
+  for (const c of storyCards) {
+    if (!isCharCard(c) || !lc(c.title) || seen[lc(c.title)]) continue;
+    seen[lc(c.title)] = 1;
+    if ((T().made || []).some(m => m.n === lc(c.title))) continue;
+    const b = splitCard(c.entry).blocks["[Status]"];
+    if (b === undefined) continue;
+    const keep = TRACK.fields.filter(f => {
+      const m = b.match(new RegExp("^" + f.label + ":[ \\t]*(.*)$", "mi"));
+      return m && /^none\.?$/i.test(m[1].trim());
+    }).map(f => f.key);
+    if (keep.length) (T().keepNone = T().keepNone || {})[lc(c.title)] = keep;
+  }
 }
 
 // ---- character status block ----
@@ -459,9 +530,15 @@ function readStatus(entry) {
   return s;
 }
 
+function statusText(card, s) {
+  const keep = keepNoneOf(card);
+  const tried = ((T().statusAsked || {})[lc(card.title)] || 0) >= TRACK.fillAsks;
+  return TRACK.fields.map(f => f.label + ": " + (s[f.key] ||
+    (f.key === "injury" || keep.includes(f.key) || tried ? "none" : TRACK.pending))).join("\n");
+}
 function writeStatus(card, s) {
   const sp = splitCard(card.entry);
-  sp.blocks["[Status]"] = TRACK.fields.map(f => f.label + ": " + (s[f.key] || "none")).join("\n");
+  sp.blocks["[Status]"] = statusText(card, s);
   joinCard(card, sp.body, sp.blocks);
 }
 
@@ -659,6 +736,15 @@ function setCharField(name, key, op, value) {
   const make = key !== "loc" || T().typing || lc(name) === pl || (T().joinedNow || []).includes(lc(name));
   const card = trackedCharCard(name, make);
   if (!card) return;
+  // typed by the player: "none" on purpose (/track Mara | gear | none)
+  if (value === "none") {
+    const s0 = readStatus(card.entry);
+    s0[key] = "";
+    const keep = (T().keepNone = T().keepNone || {});
+    keep[lc(card.title)] = [...new Set([...(keep[lc(card.title)] || []), key])];
+    writeStatus(card, s0);
+    return;
+  }
   if (key === "loc") {
     const here = readScene(findCard(TRACK.sceneTitle)).loc;
     if (here && samePlace(value, here)) value = here;
@@ -898,7 +984,7 @@ function updateMind(name, key, value) {
     if (!mem.some(x => sameMemory(x, value))) m.Memories = pushItem(m.Memories, value, TRACK.keepMemories);
   }
   sp.blocks["[Mind]"] = writeFields(MIND, m);
-  if (sp.blocks["[Status]"] === undefined && engineOn("character")) sp.blocks["[Status]"] = TRACK.fields.map(f => f.label + ": none").join("\n");
+  if (sp.blocks["[Status]"] === undefined && engineOn("character")) sp.blocks["[Status]"] = statusText(card, {});
   joinCard(card, sp.body, sp.blocks);
 }
 
@@ -1041,6 +1127,71 @@ function updateForge(rawName, key, op, value) {
 // does this name belong to an equipment card? (then condition, desc etc. go to the Forge Engine)
 const forgeTarget = name => engineOn("forge") && !!findForgeCard(codexName(name));
 
+/* =========================== MASTERY ENGINE =========================== */
+// A [Mastery] section on character cards: Skills, Magic, Powers and Abilities,
+// learned, improved or lost as the story goes. Off by default. Each part has its
+// own switch on the "Genesis Engine" card. An entry may carry a level in brackets:
+//   Kai | skill+ | lockpicking (skilled)    Mara | magic+ | fire magic (adept)
+//   Kai | skill- | lockpicking              Mara | power+ | sees in the dark
+const MASTERY = [
+  { key: "skill",   label: "Skills",    tag: "SKILL",   hint: "learned skills and trades (swordplay, lockpicking, medicine)" },
+  { key: "magic",   label: "Magic",     tag: "MAGIC",   hint: "spells or kinds of magic, only in a world that has magic" },
+  { key: "power",   label: "Powers",    tag: "POWER",   hint: "supernatural or superhuman powers, only in a world that has them" },
+  { key: "ability", label: "Abilities", tag: "ABILITY", hint: "natural gifts and special abilities (perfect memory, keen nose)" },
+];
+const masteryPartOn = k => engineOn("mastery") && (T().masteryParts || {})[k] !== false;
+const masteryBase = s => normKey((s || "").replace(/\s*\([^)]*\)\s*$/, ""));
+// a person the Mastery Engine can follow (never a special item: "Moonblade|ability+|..." is Forge)
+function masteryPerson(name) {
+  if (forgeTarget(name)) return false;
+  if (isYou(name) || SCENE_NAMES.includes(lc(name))) return true;
+  const c = findCard(name.trim(), TRACK.characterType);
+  if (c && isCharCard(c)) return true;
+  return !engineOn("forge") && isRealName(name) && !looksLikeItem(name);
+}
+function readMastery(card) {
+  return readFields(splitCard(card.entry).blocks["[Mastery]"] || "", MASTERY.map(m => m.label));
+}
+function writeMastery(card, m) {
+  const sp = splitCard(card.entry);
+  // parts that are on, plus any part that already has entries
+  sp.blocks["[Mastery]"] = MASTERY.filter(p => masteryPartOn(p.key) || m[p.label])
+    .map(p => p.label + ": " + (m[p.label] || "none")).join("\n");
+  if (sp.blocks["[Status]"] === undefined && engineOn("character")) sp.blocks["[Status]"] = statusText(card, {});
+  joinCard(card, sp.body, sp.blocks);
+}
+function updateMastery(name, key, op, value) {
+  const part = MASTERY.find(p => p.key === key);
+  if (!part || !masteryPartOn(key)) return;
+  const pl = readScene(findCard(TRACK.sceneTitle)).player;
+  if (isYou(name) || SCENE_NAMES.includes(lc(name))) { if (!pl) return; name = pl; }
+  const card = trackedCharCard(name, true);
+  if (!card || !isCharCard(card)) return;
+  const m = readMastery(card);
+  let list = (m[part.label] || "").split(/\s*;\s*/).filter(x => x && !EMPTY_WORDS.test(x));
+  const items = value.split(/\s*;\s*/).filter(Boolean);
+  if (op === "-") list = list.filter(x => !items.some(v => masteryBase(v) === masteryBase(x)));
+  else {
+    if (!op) list = [];                                      // "skill | a; b" replaces the whole list
+    for (const v of items) {
+      const i = list.findIndex(x => masteryBase(x) === masteryBase(v));
+      if (i >= 0) list[i] = v; else list.push(v);            // a new level replaces the old one
+    }
+    while (list.length > TRACK.keepMastery) list.shift();
+  }
+  m[part.label] = list.join("; ");
+  writeMastery(card, m);
+}
+// characters with no [Mastery] section yet: asked for at most 2 updates each
+function needsMastery() {
+  if (!engineOn("mastery")) return [];
+  const asked = (T().masteryAsked = T().masteryAsked || {});
+  return storyCards
+    .filter(c => isCharCard(c) && lc(c.title) && !isYou(c.title) && !isUntracked(c.title) && (asked[lc(c.title)] || 0) < 2)
+    .filter(c => splitCard(c.entry).blocks["[Mastery]"] === undefined)
+    .map(c => c.title).slice(0, 4);
+}
+
 const engineOn = k => !T().engines || T().engines[k] !== false;
 
 // ---- main update ----
@@ -1054,7 +1205,7 @@ function parseField(field) {
 function applyUpdate(rawName, field, value) {
   // the AI sometimes adds a group word in front: FORGE|Moonblade|type|weapon,
   // Scene|place|Saltmere|A harbour city, FORGE|Moonblade|Twin silver daggers
-  const grp = /^(scene|world|places?|codex|lore|forge|special equipment|equipment|mind|minds|status|character)$/i;
+  const grp = /^(scene|world|places?|codex|lore|forge|special equipment|equipment|mind|minds|mastery|status|character)$/i;
   if (rawName && grp.test(rawName.trim())) {
     const vp = (value || "").split(/\s*\|\s*/);
     const known = k => KNOWN_FIELDS.includes(parseField(k).key);
@@ -1070,7 +1221,17 @@ function applyUpdate(rawName, field, value) {
   value = (value || "").trim().replace(/["”.]+$/, "").trim();
   if (!rawName || !value) return;
   // "none" / "unknown" carry no news (except an owner of none: the item was lost)
-  if (/^(none|unknown|n\/a|nothing|-)$/i.test(value) && !/^owners?$/i.test((field || "").trim())) return;
+  if (/^(none|unknown|n\/a|nothing|-)$/i.test(value) && !/^owners?$/i.test((field || "").trim())) {
+    // ...unless the player typed it: a status field set to none on purpose
+    const pf = parseField(field);
+    if (!T().typing || pf.op || !TRACK.fields.some(f => f.key === pf.key) || !engineOn("character")) return;
+    const pl = readScene(findCard(TRACK.sceneTitle)).player;
+    for (const n of splitNames(rawName)) {
+      const who = isYou(n) || SCENE_NAMES.includes(lc(n)) ? pl : n;
+      if (who) setCharField(who, pf.key, "", "none");
+    }
+    return;
+  }
   // The AI sometimes copies the placeholder (PLACE, ITEM, NAME) instead of the name:
   //   PLACE|place|Saltmere: A harbour city   -> Saltmere|place|A harbour city
   //   ITEM|item|Moonblade Daggers            -> Moonblade Daggers|item|Moonblade Daggers
@@ -1090,19 +1251,21 @@ function applyUpdate(rawName, field, value) {
   const { key, op } = parseField(field);
   let engine = FIELD_ENGINE[key] || "character";
   if (FORGE_FIELDS.includes(key) && forgeTarget(rawName)) engine = "forge";   // e.g. Moonblade|condition|cracked
+  else if (key === "ability" && engineOn("mastery") && masteryPerson(rawName)) engine = "mastery";   // Mara|ability+|perfect memory
   if (!SCENE_NAMES.includes(lc(rawName))) {
     const ref = (T().lastRef = T().lastRef || {});
     if (engine === "forge") ref.item = rawName.trim();
     else if (engine === "world" || key === "place") ref.place = rawName.trim();
-    else if (engine === "mind" || engine === "character") ref.name = rawName.trim();
+    else if (engine === "mind" || engine === "character" || engine === "mastery") ref.name = rawName.trim();
   }
   // with the Character Engine off, the Mind Engine still gives the people it tracks a description
-  const mindDesc = engine === "character" && !engineOn("character") && engineOn("mind") && ["desc", "description", "personality"].includes(key);
+  const mindDesc = engine === "character" && !engineOn("character") && (engineOn("mind") || engineOn("mastery")) && ["desc", "description", "personality"].includes(key);
   if (key === "place" ? !(engineOn("character") || engineOn("world")) : !(engineOn(engine) || mindDesc)) return;
   if (engine === "world") { for (const n of splitNames(rawName)) updateWorld(n, key, op, value); return; }
   if (engine === "mind")  { for (const n of splitNames(rawName)) updateMind(n, key, value); return; }
   if (engine === "codex") { updateCodex(rawName, key, value); return; }
   if (engine === "forge") { updateForge(rawName, key, op, value); return; }
+  if (engine === "mastery") { for (const n of splitNames(rawName)) updateMastery(n, key, op, value); return; }
 
   // PLACE|place|DESCRIPTION : create a Location card, or fill in a blank one
   if (key === "place") {
@@ -1292,10 +1455,13 @@ const ENGINES_ALL = [
     about: "Makes story cards for named factions, creatures and lore, and records new facts about them." },
   { key: "forge",     label: "Forge Engine",     on: true,
     about: "Gives special named equipment, weapons, clothing, ships and vehicles their own cards with owner, condition, abilities and history." },
+  { key: "mastery",   label: "Mastery Engine",   on: false, parts: true,
+    about: "Tracks the Skills, Magic, Powers and Abilities of the player and every character: learned, improved or lost as the story goes. Each part has its own switch below." },
 ];
+
 // STANDALONE: this script is Genesis Core plus one engine only ("" = every engine)
 const STANDALONE = "world";
-const ENGINES = ENGINES_ALL.filter(g => !STANDALONE || g.key === STANDALONE);
+const ENGINES = ENGINES_ALL.filter(g => !STANDALONE || g.key === STANDALONE).map(g => STANDALONE ? Object.assign({}, g, { on: true }) : g);
 
 function readOnOff(entry, label, fallback) {
   const m = (entry || "").match(new RegExp("^\\s*>?\\s*" + label + "\\s*:\\s*(\\w+)", "mi"));
@@ -1323,8 +1489,11 @@ function switchCard() {
   return card;
 }
 function writeSwitchCard(card, S) {
-  let e = "Genesis Engine\nTurn the engine on or off below, then keep playing.";
-  for (const g of ENGINES) e += "\n\n" + g.label + ": " + (S[g.key] ? "on" : "off") + "\n" + g.about;
+  let e = "Genesis Engine\nTurn the engine on or off below, then keep playing. Every command is on the \"Genesis Commands\" card.";
+  for (const g of ENGINES) {
+    e += "\n\n" + g.label + ": " + (S[g.key] ? "on" : "off") + "\n" + g.about;
+    if (g.parts) for (const p of MASTERY) e += "\n" + p.label + ": " + ((T().masteryParts || {})[p.key] === false ? "off" : "on");
+  }
   if (card.entry !== e) card.entry = e;
   card.keys = SWITCH.keys;   // never triggers in the story
 }
@@ -1339,12 +1508,86 @@ function ScriptSwitches() {
       S[g.key] = readOnOff(card.entry, g.label, old);
     }
     for (const g of ENGINES_ALL) if (!(g.key in S)) S[g.key] = false;   // engines not in this script stay off
+    const P = {};
+    for (const p of MASTERY) P[p.key] = readOnOff(card.entry, p.label, true);
+    T().masteryParts = P;
     T().engines = S;
     T().trackerOn = ENGINES.some(g => S[g.key]);   // updates run while any engine is on
     writeSwitchCard(card, S);
+    noticeCreatorCards();
+    writeCommandsCard();
   } catch (e) {
     log("Genesis Engine switches error: " + e);
   }
+}
+
+/* ========================= GENESIS COMMANDS CARD ========================= */
+// One "Genesis Commands" card lists every command, grouped by engine; switched-off
+// engines are marked (off). Its keys never match the story, so the AI never reads it.
+// It is made again if deleted. Add-on scripts (like Ember) can add their own section:
+//   state.genesisCommands = { ember: { title: "Ember Engine", on: true, lines: [...] } }
+const CMDS = { title: "Genesis Commands", type: "settings", keys: "\u2699genesis-commands\u2699" };
+const COMMANDS = [
+  { key: "", title: "Genesis Core (always on)", lines: [
+    "/update - update the cards now (then press Continue)",
+    "/check - check every card right now and fix what's wrong",
+    "/untrack Mara - stop tracking someone   /retrack Mara - track them again",
+    "Type several commands on one line, or add them before your action." ] },
+  { key: "character", title: "Character Engine", lines: [
+    "/track Scene | loc | Old Mill - you and your party move there",
+    "/track Scene | join | Kai, Mara   /track Scene | leave | Kai",
+    "/track Scene | player | Aria - set your character's name",
+    "/track Mara | outfit | green cloak   /track Mara | mood | hopeful",
+    "/track Mara | gear+ | rope   /track Mara | gear- | torch",
+    "/track Mara | injury+ | sprained ankle   /track Mara | injury- | sprained ankle",
+    "/track Mara | rel | Kai: trusts him   /track Mara | rel- | Kai",
+    "/track Mara | personality | brave, blunt",
+    "/track Mara | gear | none - set a field to none on purpose",
+    "/track Old Mill | place | A ruined mill." ] },
+  { key: "world", title: "World Engine", lines: [
+    "/track Old Mill | condition | half burned   /track Old Mill | control | Iron Guild",
+    "/track Old Mill | event+ | raided at dawn",
+    "/track Old Mill | rumor+ | the Guild left   /track Old Mill | confirm | the Guild left" ] },
+  { key: "mind", title: "Mind Engine", lines: [
+    "/track Kai | goal | pay off his debt   /track Kai | thought | she can't know",
+    "/track Kai | memory+ | Mara saved him at the docks" ] },
+  { key: "codex", title: "Codex Engine", lines: [
+    "/track Iron Guild | faction | A ruthless merchant league.",
+    "/track Iron Guild | fact+ | They control the north harbour.",
+    "(also: creature, lore)" ] },
+  { key: "forge", title: "Forge Engine", lines: [
+    "/track Moonblade | item | A silver dagger.   /track Moonblade | owner | Rhea",
+    "/track Moonblade | condition | cracked   /track Moonblade | where | Saltmere",
+    "/track Moonblade | ability+ | glows near the dead   /track Moonblade | history+ | reforged" ] },
+  { key: "mastery", title: "Mastery Engine", lines: [
+    "/track Kai | skill+ | lockpicking (skilled)   /track Kai | skill- | lockpicking",
+    "/track Mara | magic+ | fire magic (adept)   /track Mara | power+ | sees in the dark",
+    "/track Mara | ability+ | perfect memory",
+    "A new level replaces the old one: skill+ | lockpicking (master)" ] },
+];
+function writeCommandsCard() {
+  if (typeof addStoryCard !== "function") return;
+  let card = storyCards.find(c => c.keys === CMDS.keys || (lc(c.title) === lc(CMDS.title) && lc(c.type) === CMDS.type));
+  if (!card) {
+    addStoryCard(CMDS.keys, "", CMDS.type);
+    card = storyCards.find(c => c.keys === CMDS.keys);
+    if (!card) return;
+  }
+  let e = "Genesis Commands - for reference only, this card never affects your story.\nType a command in Story, Do or Say mode.";
+  for (const g of COMMANDS) {
+    if (g.key && !ENGINES.some(x => x.key === g.key)) continue;     // engines not in this script
+    e += "\n\n" + g.title + (g.key && !engineOn(g.key) ? " (off)" : "") + "\n" + g.lines.join("\n");
+  }
+  const extra = (typeof state !== "undefined" && state.genesisCommands) || {};
+  for (const k of Object.keys(extra)) {
+    const x = extra[k];
+    if (!x || !x.title || !Array.isArray(x.lines)) continue;
+    e += "\n\n" + x.title + (x.on === false ? " (off)" : "") + "\n" + x.lines.join("\n");
+  }
+  if (card.title !== CMDS.title) card.title = CMDS.title;
+  if (card.type !== CMDS.type) card.type = CMDS.type;
+  if (card.keys !== CMDS.keys) card.keys = CMDS.keys;               // never triggers in the story
+  if (card.entry !== e) card.entry = e;
 }
 const trackerOff = () => T().trackerOn === false;
 
@@ -1420,6 +1663,15 @@ function autoManager() {
   // 3) repeated entries inside character cards
   for (const c of storyCards) {
     if (!isCharCard(c) || isUntracked(c.title)) continue;
+    // blanks show "not yet known" until filled, and "none" only on purpose (or once the AI was asked enough)
+    if (engineOn("character")) {
+      const b = splitCard(c.entry).blocks["[Status]"];
+      if (b !== undefined && /:[ \t]*(none|not yet known)\.?[ \t]*$/mi.test(b)) {
+        const want = statusText(c, readStatus(c.entry));
+        const blank = t => (t.match(/^[^:\n]+:[ \t]*(?:none|not yet known)\.?[ \t]*$/gmi) || []).join("|");
+        if (blank(want) !== blank(b)) writeStatus(c, readStatus(c.entry));
+      }
+    }
     if (engineOn("character") && splitCard(c.entry).blocks["[Status]"] !== undefined) {
       const s = readStatus(c.entry);
       let changed = false;
@@ -1461,12 +1713,8 @@ function autoManager() {
 
   if (full) {
     T().lastFullCheck = currentTurn();
-    // 5) an update that came back empty twice: one more try on the next Continue
-    const last = T().lastCheckTurn || 0;
-    if (last && (T().lastGoodUpdate || 0) < last && !T().retryCheck && !T().pendingCheck && !T().forceCheck && T().caughtUp !== last) {
-      T().retryCheck = true; T().retries = 1; T().caughtUp = last;
-      genesisLog("the last update failed; trying again on the next Continue");
-    }
+    // 5) a failed update is retried once by the output script; after that it waits
+    //    for the next scheduled update (no extra hidden turns)
     // 6) Mind Engine switched on mid-story: party members get their [Mind] section
     if (engineOn("mind")) {
       for (const n of sc.party) {
@@ -1549,6 +1797,7 @@ const ENGINE_HINTS = {
   codex: /\b(guild|order|clan|syndicate|empire|kingdom|legend|prophecy|cult|tribe|faction|dragon|beast|creature|ancient|god|goddess)\b/g,
   forge: /\b(blade|sword|cutlass|rapier|sabre|saber|katana|dagger|daggers|axe|spear|bow|staff|wand|ring|amulet|crown|gauntlets?|armou?r|shield|cloak|relic|artifact|artefact|pistol|rifle|gun|ship|vessel|airship|mech|forge|forged|smith|infused|enchanted|repaired|broke|broken|cracked)\b/g,
   mind: /\b(thinks?|thought|wants?|plans?|remembers?|secret|fears?|hopes?|wonders?|decides?)\b/g,
+  mastery: /\b(learn|learns|learned|learnt|train|trains|trained|training|practi[cs]e|master|mastered|skill|skilled|spell|spells|cast|casts|magic|power|powers|gift|gifted|talent|lesson|taught|teach|teaches)\b/g,
 };
 function pickEngines(text, keys, n) {
   const recent = (text || "").slice(-3000);
@@ -1557,6 +1806,7 @@ function pickEngines(text, keys, n) {
   const now = T().updateNo = (T().updateNo || 0) + 1;
   const cardsOf = k => storyCards.filter(c => k === "world" ? lc(c.type) === lc(TRACK.placeType)
     : k === "codex" ? isCodexCard(c) : k === "forge" ? isForgeCard(c)
+    : k === "mastery" ? isCharCard(c) && /\[Mastery\]/.test(c.entry || "")
     : isCharCard(c) && !isYou(c.title)).map(c => lc(c.title)).filter(t => t.length > 2);
   const known = storyCards.map(c => lc(c.title));
   const newNames = [];
@@ -1655,6 +1905,10 @@ function TrackerContext(text) {
       "ITEM|item|SHORT DESCRIPTION (first time it appears), ITEM|type|KIND (weapon, armour, clothing, tool, relic, ship, vehicle), " +
       "ITEM|owner|NAME, ITEM|condition|STATE (e.g. cracked, destroyed, repaired), ITEM|where|PLACE (where it is, for ships, vehicles or items left somewhere), " +
       "ITEM|ability+|WHAT IT CAN DO, ITEM|history+|WHAT HAPPENED TO IT (forged, broken, repaired, infused, stolen)";
+    if (engineOn("mastery") && MASTERY.some(p => masteryPartOn(p.key))) G.mastery =
+      "mastery (skills and gifts the story shows a character has, learns, improves or loses; the player too, as You): " +
+      MASTERY.filter(p => masteryPartOn(p.key)).map(p => "NAME|" + p.key + "+|" + p.tag + " (LEVEL) for " + p.hint).join(", ") +
+      ", NAME|" + MASTERY.find(p => masteryPartOn(p.key)).key + "-|NAME OF IT (lost or forgotten). LEVEL is one word: novice, skilled, adept or master";
     if (engineOn("mind")) G.mind =
       "minds (named characters other than the player): NAME|goal|WHAT THEY WANT NOW, NAME|thought|A PRIVATE THOUGHT RIGHT NOW, " +
       "NAME|memory+|AN IMPORTANT MOMENT THEY WILL REMEMBER (significant moments only)" +
@@ -1667,12 +1921,16 @@ function TrackerContext(text) {
       "OLD NAME|name|NEW NAME (a character who already has a card learns or reveals a real or new name, e.g. Moon Spirit|name|Eithne; never introduce them as someone new), " +
       "NAME|desc|SHORT DESCRIPTION (for a named character met for the first time: looks and role; give them their full " +
       "starting status at once: NAME|outfit, NAME|gear+ (what they carry), NAME|mood (how they felt BEFORE meeting the player) and NAME|injury+ if hurt), " +
+      "NAME|rel|OTHER NAME: FEELING for each character they know (ties between characters count; " +
+      "only include the player once they have actually met or spoken with the player), " +
       "NAME|personality|TRAITS (only for those listed below as needing one: a few lasting traits), " +
       "NAME|grow|NEW PERSONALITY because EVENT (RARE: only when a major event has clearly and lastingly changed who someone is)";
     // The AI can only write about a dozen tags per update and follows a short task
     // best, so each update asks for the scene, the two side engines that matter most
     // for the recent story (or have waited longest), then the status.
-    const chosen = pickEngines(text, ["world", "codex", "forge", "mind"].filter(k => G[k]), 2);
+    // characters with blank fields: one side engine instead of two, so the AI has room for the status
+    const blanks = engineOn("character") && needsStartingStatus().length > 0;
+    const chosen = pickEngines(text, ["world", "codex", "forge", "mind", "mastery"].filter(k => G[k]), blanks ? 1 : 2);
     log("Tracker: this update covers " + ["scene", ...chosen, "status"].filter(k => G[k]).join(", "));
     const parts = [G.scene, ...chosen.map(k => G[k]), G.status].filter(Boolean)
       .map((x, i) => (i + 1) + ") " + x);
@@ -1690,9 +1948,20 @@ function TrackerContext(text) {
       if (needP.length) task += "These still need a personality tag: " + needP.join(", ") + ".\n";
       const needS = needsStartingStatus();
       if (needS.length) {
-        task += "These still need their starting status (outfit, gear+, mood as it was before they met the player, injury+ if hurt): " + needS.join(", ") + ".\n";
+        const lbl = { loc: "loc", outfit: "outfit", gear: "gear+", mood: "mood", rel: "rel to the other characters they know" };
+        task += "These cards still have blanks. Fill them in now; if the story has not shown it yet, choose something believable " +
+          "for who they are and where they would be (mood as it was before they met the player): " +
+          needS.map(n => n + " (" + missingStatus(findCard(n, TRACK.characterType) || { entry: "", title: n }).map(k => lbl[k]).join(", ") + ")").join("; ") + ".\n";
         const asked = (T().statusAsked = T().statusAsked || {});
         needS.forEach(n => { asked[lc(n)] = (asked[lc(n)] || 0) + 1; });
+      }
+    }
+    if (chosen.includes("mastery")) {
+      const needM = needsMastery();
+      if (needM.length) {
+        task += "These characters' mastery is not written down yet (give each what fits who they are; skip what they do not have): " + needM.join(", ") + ".\n";
+        const asked = (T().masteryAsked = T().masteryAsked || {});
+        needM.forEach(n => { asked[lc(n)] = (asked[lc(n)] || 0) + 1; });
       }
     }
     // prime the reply so the AI starts writing tags straight away
@@ -1724,10 +1993,17 @@ function TrackerOutput(text) {
     const tags = text.match(TAG_RE) || [];
     if (trackerTurn || tags.length) log("Tracker: " + tags.length + " tag(s) " + tags.join(" "));
     if (trackerTurn) {
-      // the AI sometimes stops after a tag or two: try again on the next Continue (at most twice)
+      // a tag with a real value counts; an empty update ("Scene|loc|") is tried once more,
+      // a couple of story turns later, then waits for the next scheduled update
       const real = tags.filter(t => !/\|\s*(?:@@|\]\])$/.test(t) && !/^@@Scene\|player\|/i.test(t)).length;
-      if (real < 2 && (T().retries || 0) < 2) { T().retryCheck = true; T().retries = (T().retries || 0) + 1; log("Tracker: update came back almost empty, will retry on Continue"); }
-      else { T().retryCheck = false; T().retries = 0; if (real >= 2) T().lastGoodUpdate = currentTurn(); }
+      if (real >= 1) { T().retryCheck = false; T().retries = 0; T().failStreak = 0; T().lastGoodUpdate = currentTurn(); }
+      else if ((T().retries || 0) < 1) {
+        T().retryCheck = true; T().retries = 1; T().retryAt = (T().lastCheckTurn || 0) + 1 + TRACK.retryGap;
+        log("Tracker: update came back empty, one retry in " + TRACK.retryGap + " turns");
+      } else {
+        T().retryCheck = false; T().retries = 0; T().failStreak = (T().failStreak || 0) + 1;
+        genesisLog("an update came back empty twice; waiting for the next scheduled update");
+      }
     }
     T().joinedNow = []; T().lastRef = {};
     text = text.replace(TAG_RE, (_, n, f, v) => { applyUpdate(n, f, v); return ""; });
