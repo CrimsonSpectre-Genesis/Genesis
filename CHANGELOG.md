@@ -1,5 +1,9 @@
 # Changelog
 
+## World Roulette 1.3 (5 December 2026)
+
+Scenario extras: a scenario's own built-in copy of World Roulette can define `WorldRouletteExtra` with optional hooks (input, nextWorld, travellers, afterJump, arrivalNote, arrivalLine) to add its own story events. Without it, World Roulette works exactly as 1.2. A world chosen by an extra can come with its details, so it needs no hidden world-details turn. Errors in an extra are logged and ignored.
+
 ## World Roulette 1.2 (5 December 2026)
 
 The bedroom rule (storyboard board messages 3–5).

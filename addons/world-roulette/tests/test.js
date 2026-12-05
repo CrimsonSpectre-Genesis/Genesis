@@ -251,5 +251,26 @@ ok(/^left behind in /.test(loc("Elena")) && !/Kingdom/.test(loc("Elena")), "a tr
 ok(loc("Puss in Boots") === "the Bedroom" && /Party: Puss in Boots$/m.test(card(x, "Current Scene").entry), "a traveller still in the bedroom comes along again");
 ok(!/is sick/.test(r10.c), "no one sick this time (random)");
 
+// 1.3 scenario extras: a scenario-defined object can choose the next world, adjust travellers and add arrival lines
+{
+  const y = world();
+  vm.runInContext(`var WorldRouletteExtra = {
+    nextWorld: r => ({ world: "Testland", idea: "a test world", info: { name: "Testland", tech: "none", money: "beans", rulers: "nobody", catalogue: "a slate" }, skipFamiliar: ["Lyra"] }),
+    travellers: (list, r) => list.concat(["Elena"]),
+    afterJump: r => { r.extraRan = true; },
+    arrivalLine: r => "[EXTRA LINE]"
+  };`, y);
+  let rj; for (let i = 0; i < 6; i++) { const r = turn(y, "> wait"); if (/a test world/.test(r.c)) { rj = r; break; } }
+  ok(rj && R(y).world === "Testland" && R(y).extraRan && /\[EXTRA LINE\]\s*$/.test(rj.c), "extras: chosen world, afterJump and an extra arrival line");
+  ok(R(y).travellers.includes("Elena") && /Party: [^\n]*Elena/.test(card(y, "Current Scene").entry), "extras: travellers adjusted");
+  ok(R(y).needInfo === false && /Name: Testland/.test(card(y, "Current World").entry) && /The Catalogue here: a slate/.test(card(y, "Current World").entry), "extras: world details given, so no hidden world-details turn");
+  turn(y, "> Lyra waves.");
+  ok(!(R(y).info.familiar || []).includes("Lyra"), "extras: skipFamiliar");
+  const y2 = world();
+  vm.runInContext(`var WorldRouletteExtra = { nextWorld: () => { throw new Error("boom"); } };`, y2);
+  for (let i = 0; i < 6; i++) turn(y2, "> wait");
+  ok(R(y2).visited.includes("The Kingdom of Ever-After") && y2.logs.some(l => /extra \(nextWorld\) error/.test(l)), "extras: an error in an extra is logged and the jump still happens");
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -1,5 +1,8 @@
 /* ==================================================================
-   WORLD ROULETTE 1.2  -  a Genesis support script (add-on)
+   WORLD ROULETTE 1.3  -  a Genesis support script (add-on)
+   1.3: scenario extras. A scenario's own built-in copy of World Roulette
+   can add its own story events by defining WorldRouletteExtra (see
+   "scenario extras" below). Without it, nothing changes.
    1.2: the bedroom rule. At the final toll, only characters inside the
    player's bedroom (behind the counter) travel with the player, Tilly,
    Mortise and the shop; everyone else is left behind in the old world.
@@ -246,8 +249,11 @@ const WorldRoulette = (() => {
 
   function jump() {
     const r = R();
-    const travellers = bedroomGuests();
-    const seed = pickSeed();
+    let travellers = bedroomGuests();
+    const t2 = X("travellers", travellers.slice(), r);
+    if (Array.isArray(t2)) travellers = t2;
+    const special = X("nextWorld", r);
+    const seed = special && special.world ? [special.world, special.idea || special.world] : pickSeed();
     r.prevWorld = r.world || "the last world";
     r.visited = r.visited || [];
     if (r.world && !r.visited.includes(r.world)) r.visited.push(r.world);
@@ -257,8 +263,11 @@ const WorldRoulette = (() => {
     r.arrivalTurn = turn();
     r.force = false;
     r.info = { idea: seed[1] };
-    catalogueForm("changing its form to suit the new world");
-    r.needInfo = true; r.infoTries = 0;
+    if (special && special.info) Object.assign(r.info, special.info);
+    if (special && special.skipFamiliar) r.info.skipFamiliar = special.skipFamiliar;
+    catalogueForm(r.info.catalogue || "changing its form to suit the new world");
+    // a world chosen by a scenario extra comes with its details: no hidden world-details turn
+    r.needInfo = !(special && special.info && special.info.name); r.infoTries = 0;
     setStage(0);
     // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
     r.travellers = travellers;
@@ -272,6 +281,7 @@ const WorldRoulette = (() => {
       scene.entry = scene.entry.replace(/(Location:)[^\n]*/i, "$1 " + (travellers.length ? "the Bedroom" : "the Emporium"))
         .replace(/(Party:)[^\n]*/i, "$1 " + (travellers.length ? travellers.join(", ") : "none"));
     }
+    X("afterJump", r);
     log("World Roulette: jump from " + r.prevWorld + " to " + r.world);
   }
 
@@ -325,7 +335,7 @@ const WorldRoulette = (() => {
   }
   function spotFamiliar(text) {
     const w = W(); w.familiar = w.familiar || [];
-    for (const n of FAMILIAR) if (new RegExp("\\b" + esc(n) + "\\b", "i").test(text) && !w.familiar.includes(n)) w.familiar.push(n);
+    for (const n of FAMILIAR) if (!(w.skipFamiliar || []).includes(n) && new RegExp("\\b" + esc(n) + "\\b", "i").test(text) && !w.familiar.includes(n)) w.familiar.push(n);
   }
   // the hidden "world details" turn
   const TAG = /##\s*(name|tech|money|rulers|catalogue)\s*\|\s*([^#\n|]+?)\s*##/gi;
@@ -340,6 +350,8 @@ const WorldRoulette = (() => {
   function stageNote() {
     const r = R();
     if (r.arrivalTurn === turn() && r.arrivalIdea) {
+      const own = X("arrivalNote", r);
+      if (typeof own === "string" && own) return own;
       return "The Closing Bell has fallen silent. The player and the shop have vanished from " + r.prevWorld +
         " and now arrive in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
         "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
@@ -371,11 +383,33 @@ const WorldRoulette = (() => {
     }
   }
 
+  /* ---------------- scenario extras ----------------
+     A scenario can define, anywhere in its Library, an object
+       const WorldRouletteExtra = { ... };
+     with any of these optional functions (r = World Roulette's state):
+       input(text, r)            a typed turn (read only)
+       nextWorld(r)              return { world, idea, info: { name, tech, money, rulers, catalogue }, skipFamiliar: [...] }
+                                 to choose the next world yourself, or nothing for a random one
+       travellers(list, r)       return the list of characters who travel at this jump
+       afterJump(r)              after the jump (cards, party and notes are already updated)
+       arrivalNote(r)            text that replaces the usual arrival note
+       arrivalLine(r)            one more line at the very end of the arrival turn's context,
+                                 or { replace: "..." } to use instead of the usual "who came along" line
+     Errors in an extra are logged and ignored. */
+  function X(name) {
+    try {
+      const ex = typeof WorldRouletteExtra !== "undefined" ? WorldRouletteExtra : null;
+      if (!ex || typeof ex[name] !== "function") return undefined;
+      return ex[name].apply(null, Array.prototype.slice.call(arguments, 1));
+    } catch (e) { log("World Roulette extra (" + name + ") error: " + e); return undefined; }
+  }
+
   /* ---------------- hooks ---------------- */
   function Input(text) {
     try {
       const r = R();
       r.typed = true;                        // the player typed something (Continue never runs the input script)
+      X("input", text, r);
       let used = false;
       if (/\/bell\b/i.test(text)) { r.force = true; used = true; text = text.replace(/\/bell\b/gi, ""); }
       const m = /\/disruption\s+([a-z]+)/i.exec(text);
@@ -452,10 +486,14 @@ const WorldRoulette = (() => {
       // the "show it now" line goes at the very end, where the AI follows it best
       // the arrival goes at the very end as well, with who stayed behind by name, so nobody from the old world turns up
       if (r.arrivalTurn === t && r.arrivalIdea) {
+        const extra = X("arrivalLine", r);
         const gone = (r.leftBehind || []).slice(0, 12);
-        text = text.replace(/\s+$/, "") + "\n[In this reply: the jump. The only ones present in the new world are the player" + (r.travellers && r.travellers.length ? ", " + r.travellers.join(", ") : "") +
+        const line = extra && typeof extra === "object" && extra.replace ? extra.replace :
+          "[In this reply: the jump. The only ones present in the new world are the player" + (r.travellers && r.travellers.length ? ", " + r.travellers.join(", ") : "") +
           ", Tilly and Mortise. " + (gone.length ? "Everyone else stayed behind in " + r.prevWorld + " and is gone from the story: " + gone.join(", ") + " are NOT here, so do not write them in the new world. " : "") +
-          "The travellers are dizzy and disoriented" + (r.sick ? "; " + r.sick + " is sick" : "") + ".]\n";
+          "The travellers are dizzy and disoriented" + (r.sick ? "; " + r.sick + " is sick" : "") + ".]";
+        text = text.replace(/\s+$/, "") + "\n" + line + "\n";
+        if (typeof extra === "string" && extra) text = text.replace(/\s+$/, "") + "\n" + extra + "\n";
       }
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
@@ -490,5 +528,5 @@ const WorldRoulette = (() => {
     return { text: text };
   }
 
-  return { Input: Input, Context: Context, Output: Output, SEEDS: SEEDS };
+  return { Input: Input, Context: Context, Output: Output, SEEDS: SEEDS, field: field, writeWorldCard: writeWorldCard, catalogueForm: catalogueForm };
 })();
