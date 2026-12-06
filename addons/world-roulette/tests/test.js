@@ -32,7 +32,7 @@ function turn(x, input, reply) {
   if (input !== null) I(input);
   const c = C("Plot...\n" + story + "\n> " + (input || ""));
   const g = /\[TRACKER UPDATE/.test(c), e = /\[HEART UPDATE/.test(c), w = /\[WORLD UPDATE/.test(c);
-  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##\n##catalogue|a brass-bound ledger with ticking gears##" : "Tilly sighs.");
+  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##\n##catalogue|a brass-bound ledger with ticking gears##\n##shop|a riveted brass workshop with porthole windows##" : "Tilly sighs.");
   x.history.push({ text: o });
   return { c, o, hidden: g || e || w, g, e, w };
 }
@@ -136,9 +136,12 @@ const cat8 = card(x, "The Catalogue").entry;
 ok(/The Catalogue here: a brass-bound ledger with ticking gears/.test(wcard.entry), "Current World card: what the Catalogue looks like here");
 ok(/^Current form: a brass-bound ledger with ticking gears\.$/m.test(cat8) && cat8.match(/Current form/g).length === 1 && /Current form[^\n]*\n\n\[Forge\]/.test(cat8), "the Catalogue card's form changes, above its [Forge] block");
 ok(/The Catalogue, the player's ordering tablet, has changed its form/.test(jumpNote8), "the arrival note says the Catalogue changed form");
+ok(/The shop here: a riveted brass workshop with porthole windows/.test(wcard.entry), "Current World card: what the shop looks like here");
+ok(/reshaped itself completely to fit this world's own look and style[^.]*nothing like it did in The Kingdom of Ever-After/.test(jumpNote8), "the arrival note: the shop looks nothing like the old world's");
 ok(wcard && /^Gearholm, this world, here$/.test(wcard.keys), "card keys: the world's name, this world, here");
 ok(seq8.filter(v => v === "W").length === 1, "only one world-details turn per world");
 const rn8 = turn(x, "> You look around.");
+ok(rn8.c.includes("The shop looks like it belongs in this world: a riveted brass workshop with porthole windows."), "every turn: the shop's look in this world");
 ok(rn8.c.includes("This world: Gearholm, ") && rn8.c.includes("Money: brass cogs") && rn8.c.includes("except what the shop sells"), "the note names the world, its money, and 'nothing from other worlds'");
 { let re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); while (re.hidden) re = turn(x, "> wait", "A woman called Elara buys a lamp. ##money|stray## "); }
 ok(/Familiar Names spotted: Elara/.test(card(x, "Current World").entry), "Familiar Names spotted: Elara");

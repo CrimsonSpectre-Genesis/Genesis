@@ -7,6 +7,7 @@
 - The player always goes with the shop, even from outside it, and arrives inside it.
 - The bedroom has an attached bathroom; anyone in it counts as being in the bedroom.
 - What the player types on the jump turn counts for bedroom detection.
+- The shop's look: the arrival note says the shop has reshaped itself to fit the new world's own style (nothing like the old world's); the hidden world-details turn asks for a sixth tag, ##shop|…##, written to the Current World card ("The shop here") and repeated in the "This world" line every turn.
 - Scenario extras: a new `start` hook, and travellers added by an extra arrive inside the shop (not the Bedroom) if they weren't in it.
 
 ## World Roulette 1.3 (5 December 2026)

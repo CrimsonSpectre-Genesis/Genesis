@@ -65,7 +65,7 @@ const WorldRoulette = (() => {
   const CARD = { title: "World Roulette", type: "settings", keys: GEAR + "world-roulette" + GEAR };
   const WCARD = { title: "Current World", type: "lore", head: "[Current World]" };
   const FAMILIAR = ["Elara", "Aldric", "Lyra", "Kael", "Seraphina", "Auremere", "Whispering Woods", "Rusty Tankard"];
-  const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"], ["catalogue", "The Catalogue here"]];
+  const INFO = [["name", "Name"], ["tech", "Technology and magic"], ["money", "Money"], ["rulers", "Who's in charge"], ["catalogue", "The Catalogue here"], ["shop", "The shop here"]];
   const ONLY_HERE = "Nothing in this world comes from other worlds except what the shop sells and anyone who travelled with the player.";
   // the bedroom rule (1.2)
   const BEDROOM = /\b(bed ?room|back ?room|private room|player's room|bath ?room|en-?suite)\b/i;   // the bedroom has an attached bathroom
@@ -318,6 +318,7 @@ const WorldRoulette = (() => {
       "\nMoney: " + (w.money || "not yet known") +
       "\nWho's in charge: " + (w.rulers || "not yet known") +
       "\nThe Catalogue here: " + (w.catalogue || "not yet known") +
+      "\nThe shop here: " + (w.shop || "not yet known (it has reshaped itself to fit this world)") +
       "\nDisruption: " + STAGES[r.stage] +
       "\nFamiliar Names spotted: " + ((w.familiar || []).join(", ") || "none yet") +
       "\n" + ONLY_HERE;
@@ -350,12 +351,12 @@ const WorldRoulette = (() => {
     for (const n of FAMILIAR) if (!(w.skipFamiliar || []).includes(n) && new RegExp("\\b" + esc(n) + "\\b", "i").test(text) && !w.familiar.includes(n)) w.familiar.push(n);
   }
   // the hidden "world details" turn
-  const TAG = /##\s*(name|tech|money|rulers|catalogue)\s*\|\s*([^#\n|]+?)\s*##/gi;
+  const TAG = /##\s*(name|tech|money|rulers|catalogue|shop)\s*\|\s*([^#\n|]+?)\s*##/gi;
   function worldTask() {
     const r = R();
     return "\n[WORLD UPDATE - not part of the story. Using the story above, describe the world the shop has just arrived in (its idea: " + (r.arrivalIdea || r.world) + "). " +
-      "Write exactly five lines, each like ##field|value## : ##name|the world's or realm's name as the story gave it (invent one that fits if it hasn't)## " +
-      "##tech|what technology and magic exist here, a few words## ##money|the local currency## ##rulers|who's in charge, rulers or factions## ##catalogue|what the player's Catalogue (their ordering tablet, which changes form to suit each world) looks like here, a few words## . Only the five tags, no story.]\n";
+      "Write exactly six lines, each like ##field|value## : ##name|the world's or realm's name as the story gave it (invent one that fits if it hasn't)## " +
+      "##tech|what technology and magic exist here, a few words## ##money|the local currency## ##rulers|who's in charge, rulers or factions## ##catalogue|what the player's Catalogue (their ordering tablet, which changes form to suit each world) looks like here, a few words## ##shop|what the shop (the Emporium, which reshapes itself to fit each world) looks like here, inside and out, a few words in this world's own style## . Only the six tags, no story.]\n";
   }
 
   /* ---------------- notes for the AI ---------------- */
@@ -368,7 +369,7 @@ const WorldRoulette = (() => {
       return "The third toll of the Closing Bell has struck, and the shop has gone. To anyone outside, it simply vanished; inside, it felt like being sucked through a vortex. " +
         "Anyone who was outside the shop at the third toll, the Auditors included, stayed behind in " + r.prevWorld + ". The player always goes with the shop: wherever they were, they arrive inside it. " +
         "The shop now arrives in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
-        "The shop has reshaped itself to fit this world; Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
+        "The shop has reshaped itself completely to fit this world's own look and style, inside and out (it looks nothing like it did in " + r.prevWorld + "); Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
         (inR.length ? "Inside the player's bedroom at the third toll, " + inR.join(" and ") + " came along through it. " : "") +
         (ws.length ? ws.join(" and ") + " came along too, as they always travel with the shop, and arrive inside it. " : "") +
         (inR.length || ws.length ? "Nobody and nothing else from the old world came along. " : "Nobody from the old world came along: no one was in the player's bedroom at the third toll. ") +
@@ -379,7 +380,8 @@ const WorldRoulette = (() => {
     // the world's idea every turn, so the AI doesn't drift away from it
     const w = W();
     const here = "This world: " + (w.name ? w.name + ", " : "") + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (w.idea || r.world || "unknown")) + ". " +
-      (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") + ONLY_HERE + " " +
+      (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") +
+      "The shop looks like it belongs in this world" + (w.shop ? ": " + w.shop : "") + ". " + ONLY_HERE + " " +
       // for a few turns after a jump, name who stayed behind so they don't wander back into the story
       ((r.leftBehind || []).length && r.arrivalTurn && turn() - r.arrivalTurn <= 6 ? "Left behind in " + r.prevWorld + " and not in this world: " + r.leftBehind.slice(0, 12).join(", ") + ". " : "");
     switch (r.stage) {
@@ -402,7 +404,7 @@ const WorldRoulette = (() => {
        const WorldRouletteExtra = { ... };
      with any of these optional functions (r = World Roulette's state):
        input(text, r)            a typed turn (read only)
-       nextWorld(r)              return { world, idea, info: { name, tech, money, rulers, catalogue }, skipFamiliar: [...] }
+       nextWorld(r)              return { world, idea, info: { name, tech, money, rulers, catalogue, shop }, skipFamiliar: [...] }
                                  to choose the next world yourself, or nothing for a random one
        travellers(list, r)       return the list of characters who travel at this jump
        afterJump(r)              after the jump (cards, party and notes are already updated)
@@ -540,7 +542,7 @@ const WorldRoulette = (() => {
         writeWorldCard();
         return { text: ZW };
       }
-      text = (text || "").replace(/##\s*(name|tech|money|rulers|catalogue)\s*\|[^#\n]*##/gi, "");   // stray tags in the story
+      text = (text || "").replace(/##\s*(name|tech|money|rulers|catalogue|shop)\s*\|[^#\n]*##/gi, "");   // stray tags in the story
       if (r.on && text) { const n = (W().familiar || []).length; spotFamiliar(text); if (W().familiar.length > n) writeWorldCard(); }
       // once the story shows the Auditors, stop asking
       // (Unstable: the Auditors appear; Critical: they come closer or try a lure)
