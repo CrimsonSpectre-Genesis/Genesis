@@ -1,4 +1,4 @@
-// World Roulette 1.0 with Genesis Beta 1.2 (and Ember) above it (node test.js)
+// World Roulette 1.4 with Genesis Beta 1.2 (and Ember) above it (node test.js)
 const fs = require("fs"), vm = require("vm"), path = require("path");
 const root = process.env.REPO || path.join(__dirname, "../../..");
 const glib = fs.readFileSync(path.join(root, "beta/library.js"), "utf8");
@@ -40,11 +40,11 @@ const R = x => x.state.roulette;
 const card = (x, t) => x.storyCards.find(c => c.title === t);
 const toll = c => (c.match(/toll (\d) of 3/) || [])[1];
 
-// 1. starts at Peak: tolls 1, 2, 3, then the jump on the 4th story turn
+// 1. starts at Peak: tolls 1, 2, and the jump on the 3rd toll itself
 let x = world(), log = [];
 for (let i = 0; i < 6; i++) { const r = turn(x, "> You look around."); log.push(r.hidden ? (r.w ? "W" : "H") : toll(r.c) || (/brand-new world/.test(r.c) ? "J" : ".")); }
 console.log("  turns: " + log.join(" "));
-ok(log.filter(v => v !== "H").slice(0, 4).join("") === "123J", "toll 1, 2, 3, then the jump");
+ok(log.filter(v => v !== "H").slice(0, 3).join("") === "12J", "toll 1, 2, then the jump on the third toll");
 ok(R(x).world !== "The Kingdom of Ever-After" && R(x).stage === 0 && R(x).visited.includes("The Kingdom of Ever-After"), "new world at Calm; Ever-After in Worlds visited: " + R(x).world);
 ok(/Location: the Emporium/.test(card(x, "Current Scene").entry) && /Party: none/.test(card(x, "Current Scene").entry), "Current Scene: the Emporium, nobody from the old world follows");
 const wc = card(x, "World Roulette");
@@ -145,11 +145,11 @@ ok(/Familiar Names spotted: Elara/.test(card(x, "Current World").entry), "Famili
 ok(!/##/.test(x.history[x.history.length - 1].text), "stray tags removed from the story");
 // a reply with only the name and money gets one more try later
 x = world(); { let fake = 0; const origO = null; }
-for (let i = 0; i < 4; i++) turn(x, null);          // tolls and jump
+for (let i = 0; i < 3; i++) turn(x, null);          // tolls and jump
 let tries = 0, k = 0;
 while (k++ < 12) { const r = turn(x, null, undefined); if (r.w) tries++; }
 ok(tries === 1, "full answer: one world-details turn");
-x = world(); for (let i = 0; i < 4; i++) turn(x, null);
+x = world(); for (let i = 0; i < 3; i++) turn(x, null);
 let partial = 0; k = 0;
 while (k++ < 14) {
   x.info.actionCount++;
@@ -273,6 +273,28 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
   vm.runInContext(`var WorldRouletteExtra = { nextWorld: () => { throw new Error("boom"); } };`, y2);
   for (let i = 0; i < 6; i++) turn(y2, "> wait");
   ok(R(y2).visited.includes("The Kingdom of Ever-After") && y2.logs.some(l => /extra \(nextWorld\) error/.test(l)), "extras: an error in an extra is logged and the jump still happens");
+}
+
+// 1.4: the jump on the third toll; outside stays behind; the player always goes; the attached bathroom; this turn's typed action
+{
+  const y = world();
+  y.storyCards.push({ title: "Marco", type: "character", keys: "Marco", entry: "A smuggler.\n\n[Status]\nLocation: the docks" });
+  y.storyCards.push({ title: "Nell", type: "character", keys: "Nell", entry: "A maid.\n\n[Status]\nLocation: the bathroom" });
+  card(y, "Sam").entry = "Sam, 28.\n\n[Status]\nLocation: the market square";
+  turn(y, "> You wait."); turn(y, "> You wait.");
+  const r = turn(y, "> You pull Marco through the door behind the counter into your bedroom.");
+  ok(/brand-new world/.test(r.c) && /The third toll of the Closing Bell has struck/.test(r.c) && /vortex/.test(r.c) && /the Auditors included, stayed behind/.test(r.c), "the jump on the third toll: vanishes outside, vortex inside, the Auditors stay behind");
+  ok(R(y).travellers.includes("Marco"), "what the player typed on the jump turn counts");
+  ok(R(y).travellers.includes("Nell") && /Location: the Bedroom/.test(card(y, "Nell").entry), "the attached bathroom counts as the bedroom");
+  ok(/Location: the Emporium/.test(card(y, "Sam").entry) && /wherever they were, they arrive inside it/.test(r.c), "the player outside the shop arrives inside it");
+}
+{
+  const y = world();
+  vm.runInContext(`var WorldRouletteExtra = { start: r => { r.tolls = 3; }, travellers: (list, r) => list.concat(["Elena"]) };`, y);
+  card(y, "Elena").entry = "Elena.\n\n[Status]\nLocation: outside the shop";
+  const a = turn(y, "> wait"), b = turn(y, "> wait");
+  ok(toll(a.c) === "2" && /The third toll/.test(b.c), "extras start(): one toll already rung, so toll 2, then the jump");
+  ok(/Location: the Emporium/.test(card(y, "Elena").entry) && /Elena came along too, as they always travel with the shop/.test(b.c), "a traveller added by an extra (not in the bedroom) arrives in the shop");
 }
 
 console.log(fails ? fails + " failed" : "all passed");

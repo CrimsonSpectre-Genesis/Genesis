@@ -1,5 +1,14 @@
 # Changelog
 
+## World Roulette 1.4 (6 December 2026)
+
+- The shop now jumps on the Closing Bell's third toll itself (before, it jumped one turn later).
+- Anyone outside the shop at that moment, the Auditors included, stays behind: to them the shop simply vanishes, while those inside feel sucked through a vortex. The Auditors still find the player again in each new world at Unstable.
+- The player always goes with the shop, even from outside it, and arrives inside it.
+- The bedroom has an attached bathroom; anyone in it counts as being in the bedroom.
+- What the player types on the jump turn counts for bedroom detection.
+- Scenario extras: a new `start` hook, and travellers added by an extra arrive inside the shop (not the Bedroom) if they weren't in it.
+
 ## World Roulette 1.3 (5 December 2026)
 
 Scenario extras: a scenario's own built-in copy of World Roulette can define `WorldRouletteExtra` with optional hooks (input, nextWorld, travellers, afterJump, arrivalNote, arrivalLine) to add its own story events. Without it, World Roulette works exactly as 1.2. A world chosen by an extra can come with its details, so it needs no hidden world-details turn. Errors in an extra are logged and ignored.
