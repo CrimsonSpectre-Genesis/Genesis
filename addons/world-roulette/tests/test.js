@@ -24,7 +24,7 @@ function world(withEmber) {
   return x;
 }
 const story = "The Bell tolls over Ever-After. Elena kisses you slowly behind the counter.";
-function turn(x, input, reply) {
+function turn(x, input, reply, out) {
   x.info.actionCount++;
   const I = t => x.W.Input(x.ember ? x.E.Input(x.GI(t).text).text : x.GI(t).text).text;
   const C = t => x.W.Context(x.ember ? x.E.Context(x.GC(t).text).text : x.GC(t).text).text;
@@ -32,7 +32,7 @@ function turn(x, input, reply) {
   if (input !== null) I(input);
   const c = C("Plot...\n" + story + "\n> " + (input || ""));
   const g = /\[TRACKER UPDATE/.test(c), e = /\[HEART UPDATE/.test(c), w = /\[WORLD UPDATE/.test(c);
-  const o = O(reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##\n##catalogue|a brass-bound ledger with ticking gears##\n##shop|a riveted brass workshop with porthole windows##" : "Tilly sighs.");
+  const o = O(out !== undefined && !g && !e && !w ? out : reply !== undefined && !w ? reply : g ? "the Emporium@@" : e ? "30%%\n%%Elena|spark|warm%%" : w ? "Gearholm##\n##tech|steam engines, no magic##\n##money|brass cogs##\n##rulers|the Guild of Gears##\n##catalogue|a brass-bound ledger with ticking gears##\n##shop|a riveted brass workshop with porthole windows##" : "Tilly sighs.");
   x.history.push({ text: o });
   return { c, o, hidden: g || e || w, g, e, w };
 }
@@ -100,13 +100,39 @@ ok(!/In this reply/.test(rn.c), "gives up after 3 turns if the story never shows
 const x0 = world(); const r0 = turn(x0, "> hi");
 ok(r0.c.includes("This world: The Kingdom of Ever-After"), "the author's starting world is named in the note");
 
-// 5. auto rise every 30 turns, switchable on the card, stage editable on the card
-x = world(); for (let i = 0; i < 6; i++) turn(x, "> wait");
-for (let i = 0; i < 31; i++) turn(x, "> wait");
-ok(R(x).stage === 1, "auto rise after 30 turns: " + R(x).stage);
-let c5 = card(x, "World Roulette"); c5.entry = c5.entry.replace("Auto rise: on", "Auto rise: off");
-for (let i = 0; i < 35; i++) turn(x, "> wait");
-ok(R(x).stage === 1 && R(x).autoRise === false, "Auto rise off from the card");
+// 5. 1.5: sales. Every sale counts toward the quota; damaging ones raise Disruption; the quota rings the Bell
+x = world(); for (let i = 0; i < 4; i++) turn(x, "> wait");       // jumped: Calm, quota 3
+ok(R(x).quota === 3 && R(x).sales === 0 && R(x).stage === 0, "a new world: Calm, quota 3");
+let rs = turn(x, "> You sell a loaf of bread.", undefined, "Old Bess pays two coppers for the bread.\n##sale|a loaf of bread|safe##");
+ok(R(x).sales === 1 && R(x).stage === 0 && !/##/.test(x.history[x.history.length - 1].text), "a safe sale counts and leaves Disruption alone; the tag is removed");
+ok(/If anyone buys something from the shop in your reply, end the reply with one tag per sale/.test(rs.c), "the note asks the AI to tag sales");
+turn(x, "> wait", undefined, "The duke buys a flamethrower.\n##sale|a flamethrower|severe##");
+ok(R(x).sales === 2 && R(x).stage === 2, "a severe sale: +2 stages");
+turn(x, "> wait", undefined, "A farmer buys a tractor. ##sale|a tractor|mild##");
+ok(R(x).sales === 3 && R(x).stage === 3, "a mild sale: +1 stage");
+const q1 = turn(x, "> wait");
+ok(R(x).ringing && R(x).bellWhy === "quota" && /has met its sales quota for this world, and the Closing Bell is ringing \(toll 1 of 3\)/.test(q1.c), "the quota met: the Bell rings (toll 1)");
+turn(x, "> wait", undefined, "Someone sells it back. ##sale|the flamethrower|buyback##");
+ok(R(x).stage === 2 && R(x).ringing, "a buy-back lowers Disruption by one; the quota Bell keeps ringing");
+let qj = turn(x, "> wait"); if (!/brand-new world/.test(qj.c)) qj = turn(x, "> wait");
+ok(/brand-new world/.test(qj.c) && R(x).met === 1 && R(x).quota === 4 && /delighted: the shop met its sales quota/.test(qj.c) && /quota for this world is 4 sales/.test(qj.c), "the jump: quota met (1), next quota 4");
+ok(/Sales quota: 0 of 4 sales in this world\nQuotas met: 1/.test(card(x, "World Roulette").entry), "the card shows the quota");
+// a missed quota: Peak first
+turn(x, "/disruption peak"); for (let i = 0; i < 4 && R(x).quotaResult !== "missed"; i++) turn(x, "> wait");
+ok(R(x).quotaResult === "missed" && R(x).strikes === 1 && R(x).early, "Peak before the quota: missed, strike 1, the Auditors come early");
+const se = turn(x, "/disruption stirring");
+ok(/Auditors are already here, watching the shop: it is behind on its quotas/.test(se.c), "after a miss, the Auditors are already there at Stirring");
+const missWorld = y => { turn(y, "/disruption peak"); const d = R(y).worldsDone; for (let i = 0; i < 6 && R(y).worldsDone === d; i++) turn(y, "> wait"); };
+missWorld(x); ok(R(x).strikes === 2 && !R(x).repo, "two misses in a row");
+missWorld(x);
+ok(R(x).repo && R(x).strikes === 0, "three misses in a row: the Auditors come to repossess");
+const rp = turn(x, "/disruption unstable");
+ok(/they have come to repossess the shop/.test(rp.c), "the repossession note");
+turn(x, "/sale mild"); ok(R(x).sales === 1 && R(x).stage === 4, "/sale mild counts by hand");
+// Peak stops ringing if Disruption drops (when the quota isn't met)
+x = world(); for (let i = 0; i < 4; i++) turn(x, "> wait");
+turn(x, "/disruption peak"); turn(x, "> wait"); ok(R(x).ringing && R(x).bellWhy === "peak", "Peak rings the Bell");
+turn(x, "/disruption down"); ok(!R(x).ringing, "dropping below Peak stops it");
 c5 = card(x, "World Roulette"); c5.entry = c5.entry.replace(/Disruption: \w+/, "Disruption: Critical"); turn(x, "> wait");
 ok(R(x).stage === 4, "stage edited on the card");
 c5 = card(x, "World Roulette"); c5.entry = c5.entry.replace("World Roulette: on", "World Roulette: off");

@@ -1,5 +1,11 @@
 /* ==================================================================
-   WORLD ROULETTE 1.4  -  a Genesis support script (add-on)
+   WORLD ROULETTE 1.5  -  a Genesis support script (add-on)
+   1.5: sales and quotas. Disruption no longer rises with turns: it rises
+   with damaging goods sold (the AI tags each sale: safe, mild +1 stage,
+   severe +2; a buy-back lowers it by one). Every sale counts toward the
+   world's sales quota. The Closing Bell rings when the quota is met or
+   Disruption reaches Peak. A missed quota is a strike: the Auditors arrive
+   a stage earlier next time; three in a row and they come to repossess.
    1.4: the shop jumps on the third toll itself. Anyone outside the shop
    (the Auditors too) stays behind and sees it vanish; inside, it feels
    like a vortex. The player always goes with the shop, even from outside.
@@ -32,18 +38,21 @@
         Disruption: Peak
       The script reads it on the first turn and keeps it up to date.
 
-   Disruption stages:
+   Disruption stages (raised by damaging sales, lowered by buy-backs):
      Calm -> Noticed -> Stirring -> Unstable -> Critical -> Peak
-   - Unstable: the Auditors arrive.
+   - Unstable: the Auditors arrive (Stirring, if the last quota was missed).
    - Critical: the Auditors and their proxies close in.
-   - Peak: the Closing Bell tolls 3 times; on the third toll the shop jumps
-     to a random new world and Disruption starts again at Calm.
+   - The Closing Bell rings when the sales quota is met or at Peak. It tolls
+     3 times; on the third toll the shop jumps to a random new world and
+     Disruption starts again at Calm with a new, bigger quota.
 
    Commands (type in any mode):
      /disruption up      raise Disruption one stage
      /disruption down    lower it one stage (after a buy-back)
      /disruption Stirring   set a stage by name
      /bell               the Closing Bell's last toll: the shop jumps on this turn
+     /sale safe, /sale mild, /sale severe, /buyback
+                         count a sale the story missed (or a buy-back) by hand
 
    Uses no AI turns of its own: it only adds a short note near the end of
    what the AI reads, and skips Genesis's and Ember's hidden update turns.
@@ -57,7 +66,10 @@ const WorldRoulette = (() => {
 
   const CFG = {
     tolls: 3,          // tolls at Peak; the shop jumps on the last one
-    autoRise: 30,      // turns between automatic Disruption rises (0 = never)
+    quotaStart: 3,     // sales quota in the first new world; it grows by quotaStep each world, up to quotaMax
+    quotaStep: 1,
+    quotaMax: 8,
+    strikesForRepo: 3, // missed quotas in a row before the Auditors come to repossess
     noteWindow: 1500   // the note stays within this distance of the end of the context
   };
 
@@ -164,7 +176,6 @@ const WorldRoulette = (() => {
     const r = R();
     const e = c ? c.entry : "";
     r.on = onOff(field(e, "World Roulette"), r.on === undefined ? true : r.on);
-    r.autoRise = onOff(field(e, "Auto rise"), r.autoRise === undefined ? true : r.autoRise);
     const w = field(e, "Current world");
     if (w && !/^unknown$/i.test(w)) r.world = w;
     const st = stageOf(field(e, "Disruption"));
@@ -177,7 +188,9 @@ const WorldRoulette = (() => {
       "World Roulette: " + (r.on ? "on" : "off") + "\n\n" +
       "Current world: " + (r.world || "unknown") + "\n\n" +
       "Disruption: " + STAGES[r.stage] + "\nCalm, Noticed, Stirring, Unstable (the Auditors arrive), Critical (the Auditors close in), Peak (the Closing Bell rings). Edit it, or type /disruption up, /disruption down or /disruption <stage>.\n\n" +
-      "Auto rise: " + (r.autoRise ? "on" : "off") + "\nDisruption rises one stage every " + CFG.autoRise + " turns on its own.\n\n" +
+      "Sales quota: " + (r.quota ? (r.sales || 0) + " of " + r.quota + " sales in this world" : "none in this world") +
+      "\nQuotas met: " + (r.met || 0) + " · Missed in a row: " + (r.strikes || 0) + " of " + CFG.strikesForRepo +
+      "\nEvery sale counts toward the quota. Damaging goods raise Disruption (mild +1, severe +2); a buy-back lowers it by one. The Closing Bell rings when the quota is met or Disruption reaches Peak.\n\n" +
       "Worlds visited: " + ((r.visited || []).join("; ") || "none yet") + "\n\n" +
       "The shop jumps on the Closing Bell's third toll. You always go with it; of everyone else, only characters in the Bedroom (or its bathroom) at that moment come along.\n\n" +
       "Status: " + status;
@@ -190,8 +203,20 @@ const WorldRoulette = (() => {
     const r = R();
     r.stage = Math.max(0, Math.min(STAGES.length - 1, i));
     r.stageTurn = turn();
-    r.tolls = null;
+    // lowering Disruption below Peak stops a Bell that only Peak started
+    if (r.stage < 5 && r.ringing && r.bellWhy === "peak" && !quotaMet()) { r.ringing = false; r.tolls = null; }
   }
+  const quotaMet = () => { const r = R(); return !!r.quota && (r.sales || 0) >= r.quota; };
+  // a sale from the story (or a command): every sale counts toward the quota; damaging ones raise Disruption
+  function sale(kind, item) {
+    const r = R(), k = lc(kind);
+    if (/^buy-?back$/.test(k)) { setStage((r.stage || 0) - 1); r.lastSale = "bought back: " + (item || "something"); return; }
+    r.sales = (r.sales || 0) + 1;
+    r.lastSale = (item || "something") + " (" + k + ")";
+    if (k === "mild") setStage((r.stage || 0) + 1);
+    else if (k === "severe") setStage((r.stage || 0) + 2);
+  }
+  const SALE_TAG = /##\s*sale\s*\|\s*([^#\n|]*?)\s*\|\s*(safe|mild|severe|buy-?back)\s*##/gi;
   function pickSeed() {
     const r = R();
     r.used = r.used || [];
@@ -274,6 +299,19 @@ const WorldRoulette = (() => {
     catalogueForm(r.info.catalogue || "changing its form to suit the new world");
     // a world chosen by a scenario extra comes with its details: no hidden world-details turn
     r.needInfo = !(special && special.info && special.info.name); r.infoTries = 0;
+    // the quota: met or missed (a world with no quota, like a starting world already at Peak, doesn't count)
+    r.quotaResult = "";
+    if (r.quota) {
+      if (quotaMet()) { r.met = (r.met || 0) + 1; r.strikes = 0; r.quotaResult = "met"; X("quotaMet", r.met, r); }
+      else { r.strikes = (r.strikes || 0) + 1; r.quotaResult = "missed"; X("quotaMissed", r.strikes, r); }
+    }
+    r.repo = r.quotaResult === "missed" && r.strikes >= CFG.strikesForRepo;
+    if (r.repo) r.strikes = 0;
+    r.early = r.quotaResult === "missed";            // the Auditors arrive a stage early in the next world
+    r.worldsDone = (r.worldsDone || 0) + 1;
+    r.quota = Math.min(CFG.quotaMax, CFG.quotaStart + (r.worldsDone - 1) * CFG.quotaStep);
+    r.sales = 0; r.lastSale = "";
+    r.ringing = false; r.tolls = null; r.bellWhy = "";
     setStage(0);
     // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
     r.travellers = travellers;
@@ -360,6 +398,16 @@ const WorldRoulette = (() => {
   }
 
   /* ---------------- notes for the AI ---------------- */
+  function quotaNews() {
+    const r = R();
+    const extra = X("quotaNote", r);
+    return (r.quotaResult === "met" ? "Tilly is delighted: the shop met its sales quota in " + r.prevWorld + " (quotas met so far: " + r.met + "). " :
+      r.quotaResult === "missed" ? (r.repo ? "The shop missed its sales quota in " + r.prevWorld + " for the third time in a row. Tilly is terrified: the Auditors are coming to repossess the shop. " :
+        "The shop missed its sales quota in " + r.prevWorld + " (" + r.strikes + " in a row). Tilly is panicking: the Auditors will turn up sooner here. ") : "") +
+      (r.quota ? "The sales quota for this world is " + r.quota + " sales. " : "") + (typeof extra === "string" && extra ? extra + " " : "");
+  }
+  // asks the AI to tag each sale, so the script can count it (the tags are removed from the story)
+  const SALE_ASK = "If anyone buys something from the shop in your reply, end the reply with one tag per sale: ##sale|what was sold|safe## for an ordinary item that won't upset this world, ##sale|what was sold|mild## if it will shake things up a little, ##sale|what was sold|severe## for weapons, plagues and world-changers; or ##sale|what was bought back|buyback## when the player buys something back. No tag if nothing was sold.";
   function stageNote() {
     const r = R();
     if (r.arrivalTurn === turn() && r.arrivalIdea) {
@@ -375,27 +423,43 @@ const WorldRoulette = (() => {
         (inR.length || ws.length ? "Nobody and nothing else from the old world came along. " : "Nobody from the old world came along: no one was in the player's bedroom at the third toll. ") +
         "The jump leaves the player" + (r.travellers && r.travellers.length ? " and " + r.travellers.join(" and ") : "") + " dizzy and disoriented" +
         (r.sick ? "; " + r.sick + " is sick" : "") + ". Tilly and Mortise, being a register and a workbench, are unaffected and make unhelpful remarks. " +
-        ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. Write the arrival now.";
+        ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. " + quotaNews() + "Write the arrival now.";
     }
     // the world's idea every turn, so the AI doesn't drift away from it
     const w = W();
     const here = "This world: " + (w.name ? w.name + ", " : "") + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (w.idea || r.world || "unknown")) + ". " +
       (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") +
       "The shop looks like it belongs in this world" + (w.shop ? ": " + w.shop : "") + ". " + ONLY_HERE + " " +
+      (r.quota ? "Sales this world: " + (r.sales || 0) + " of a " + r.quota + "-sale quota. " : "") +
       // for a few turns after a jump, name who stayed behind so they don't wander back into the story
       ((r.leftBehind || []).length && r.arrivalTurn && turn() - r.arrivalTurn <= 6 ? "Left behind in " + r.prevWorld + " and not in this world: " + r.leftBehind.slice(0, 12).join(", ") + ". " : "");
+    if (r.ringing) {
+      const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
+      if (r.bellWhy === "quota") return here + "The shop has met its sales quota for this world, and the Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). " +
+        "At the third toll the shop vanishes from this world. Only those inside the player's bedroom (through the door behind the counter, with its attached bathroom) at that moment will come along; everyone else, the Auditors included, stays behind. The player always goes with the shop, even from outside it. " +
+        stageLine(r) + " " + SALE_ASK;
+    }
     switch (r.stage) {
       case 5: {
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
         return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
           "At the third toll the shop vanishes from this world. Only those inside the player's bedroom (through the door behind the counter, with its attached bathroom) at that moment will come along; everyone else, the Auditors included, stays behind. The player always goes with the shop, even from outside it. " +
-          "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop.";
+          "The goods the player sold are causing chaos everywhere. The Auditors and their proxies make a last, desperate attempt to lure the player outside the shop. " + SALE_ASK;
       }
-      case 4: return here + "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos.";
-      case 3: return here + "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside.";
-      case 2: return here + "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power.";
-      case 1: return here + "Disruption is Noticed: word about the strange new shop is spreading.";
-      default: return here + "Disruption is Calm: hardly anyone knows the shop exists.";
+      default: return here + stageLine(r) + " " + SALE_ASK;
+    }
+  }
+
+  function stageLine(r) {
+    const aud = r.early ? 2 : 3;                    // after a missed quota, the Auditors turn up a stage early
+    const repo = r.repo ? " This time they have come to repossess the shop: for once, they will try to get inside it." : "";
+    switch (r.stage) {
+      case 5: return "Disruption is at Peak: the goods the player sold are causing chaos everywhere." + repo;
+      case 4: return "Disruption is Critical. The Auditors are closing in: they and their proxies try harder and bolder ways to lure the player outside the shop, while the shop's goods push this world toward chaos." + repo;
+      case 3: return "Disruption is Unstable: factions fight over the shop's goods, and the Auditors have arrived in this world. Nobody knows who they are or where they came from. They cannot enter the shop, so they watch, recruit proxies and set lures to get the player outside." + repo;
+      case 2: return "Disruption is Stirring: the shop's goods are starting to change this world, through rivalries, copies and new power." + (aud <= 2 ? " The Auditors are already here, watching the shop: it is behind on its quotas." + repo : "");
+      case 1: return "Disruption is Noticed: word about the strange new shop is spreading.";
+      default: return "Disruption is Calm: hardly anyone knows the shop exists.";
     }
   }
 
@@ -414,6 +478,9 @@ const WorldRoulette = (() => {
        endLine(r, turn)          a line at the very end of the context on any story turn
        output(text, r)           the AI's story text (read only)
        start(r)                  once, on the first story turn (for example to set how many tolls have already rung)
+       quotaMet(count, r)        at a jump, when the world's sales quota was met (count = quotas met so far)
+       quotaMissed(inARow, r)    at a jump, when it was missed
+       quotaNote(r)              text added to the arrival note after the quota news
      Errors in an extra are logged and ignored. */
   function X(name) {
     try {
@@ -432,6 +499,8 @@ const WorldRoulette = (() => {
       X("input", text, r);
       let used = false;
       if (/\/bell\b/i.test(text)) { r.force = true; used = true; text = text.replace(/\/bell\b/gi, ""); }
+      const sm = /\/(sale)(?:\s+(safe|mild|severe))?|\/(buy-?back)\b/i.exec(text);
+      if (sm) { sale(sm[3] ? "buyback" : (sm[2] || "safe"), "by hand"); used = true; r.dirty = true; text = text.replace(/\/sale(\s+(safe|mild|severe))?|\/buy-?back\b/gi, ""); }
       const m = /\/disruption\s+([a-z]+)/i.exec(text);
       if (m) {
         const v = lc(m[1]);
@@ -452,6 +521,7 @@ const WorldRoulette = (() => {
     try {
       const r = R();
       if (typeof r.stage !== "number") setStage(0);
+      if (r.quota === undefined) r.quota = 0;     // the starting world: set below, once the card has been read
       const card = getCard();
       if (card && card.entry !== r.written && !r.dirty) readCard(card);   // first run, or the player edited the card
       r.dirty = false;
@@ -464,7 +534,8 @@ const WorldRoulette = (() => {
         "/disruption up - raise Disruption one stage   /disruption down - lower it (after a buy-back)",
         "/disruption stirring - set a stage: calm, noticed, stirring, unstable, critical, peak",
         "/bell - the Closing Bell's last toll: the shop jumps to a new world on this turn",
-        "Settings (on/off, Current world, Disruption, Auto rise) are on the \"World Roulette\" card." ] };
+        "/sale safe, /sale mild, /sale severe, /buyback - count a sale (or buy-back) the story missed",
+        "Settings (on/off, Current world, Disruption) and the sales quota are on the \"World Roulette\" card." ] };
       if (!r.on) { writeCard(card, "Off."); return { text: text }; }
 
       const tail = text.slice(-4000);
@@ -484,20 +555,26 @@ const WorldRoulette = (() => {
       }
       r.lastTurn = t;
       swaps = [];
-      if (!r.started) { r.started = true; X("start", r); }
+      if (!r.started) {
+        r.started = true;
+        // the starting world has a quota unless it opens with the Bell already ringing (at Peak)
+        if (!r.quota && r.stage < 5) r.quota = CFG.quotaStart;
+        X("start", r);
+      }
       if (r.force) jump();
       else if (newTurn && r.arrivalTurn !== t) {
-        if (r.autoRise && CFG.autoRise > 0 && r.stage < 5 && t - (r.stageTurn || 0) >= CFG.autoRise) setStage(r.stage + 1);
-        if (r.stage === 5) {
+        // the Closing Bell rings when the quota is met or Disruption reaches Peak, and tolls once per turn
+        if (!r.ringing && (r.stage === 5 || quotaMet())) { r.ringing = true; r.bellWhy = quotaMet() ? "quota" : "peak"; if (typeof r.tolls !== "number") r.tolls = null; }
+        if (r.ringing) {
           r.tolls = r.tolls === null ? CFG.tolls : r.tolls - 1;
           if (r.tolls <= 1) jump();                // the shop goes on the third (last) toll itself
         }
       }
       // reaching Unstable or Critical in this world: ask the AI to show the Auditors, until the story does (at most 3 turns)
-      if ((r.stage === 3 || r.stage === 4) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
+      if ((r.stage === 3 || r.stage === 4 || (r.stage === 2 && r.early)) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
       if (r.showStage !== undefined && (r.showStage !== r.stage || t > r.showUntil)) r.showStage = undefined;
       r.pendingInput = "";
-      writeCard(card, r.stage === 5 ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
+      writeCard(card, r.ringing ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
       writeWorldCard();
       // the story cards in this turn's context still say who was where before the jump: update them there too
       for (const [a, b] of swaps) if (a && text.includes(a)) text = text.split(a).join(b);
@@ -519,6 +596,7 @@ const WorldRoulette = (() => {
       }
       const endLine = X("endLine", r, t);
       if (typeof endLine === "string" && endLine) text = text.replace(/\s+$/, "") + "\n" + endLine + "\n";
+      if (r.showStage === 2) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world, sooner than usual because the shop is behind on its quotas. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
       return { text: text };
@@ -549,9 +627,16 @@ const WorldRoulette = (() => {
       const shown = r.showStage === 4 ? /\b(lure|lures|lured|prox(y|ies)|closer|closing in|approach|step(s|ped)? (forward|closer))/i : /auditor|gr[ae]y[- ]coat|ledger/i;
       if (r.showStage !== undefined && shown.test(text || "")) r.showStage = undefined;
       X("output", text, r);
+      // the sale tags the AI added: count them (at most 3 per reply) and take them out of the story
+      if (!r.infoNow) {
+        let m, n = 0; SALE_TAG.lastIndex = 0;
+        while ((m = SALE_TAG.exec(text || "")) && n < 3) { sale(m[2], m[1]); n++; }
+        if (n) r.dirty = true;
+      }
+      text = (text || "").replace(/##\s*sale\s*\|[^#\n]*##/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\s+$/, "");
     } catch (e) { log("World Roulette output error: " + e); }
     return { text: text };
   }
 
-  return { Input: Input, Context: Context, Output: Output, SEEDS: SEEDS, field: field, writeWorldCard: writeWorldCard, catalogueForm: catalogueForm };
+  return { Input: Input, Context: Context, Output: Output, SEEDS: SEEDS, field: field, writeWorldCard: writeWorldCard, catalogueForm: catalogueForm, quotaNews: quotaNews };
 })();

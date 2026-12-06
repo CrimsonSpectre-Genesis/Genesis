@@ -1,5 +1,14 @@
 # Changelog
 
+## World Roulette 1.5 (6 December 2026)
+
+- **Sales and quotas.** Disruption no longer rises with turns (Auto rise is gone). The AI tags each sale in its reply (`##sale|item|safe##`, `mild`, `severe`, or `buyback`); the script counts them and removes the tags. Safe goods leave Disruption alone; mild +1 stage, severe +2; a buy-back lowers it by one.
+- Every sale counts toward the world's **sales quota**: 3 in the first new world, one more each world, up to 8. The World Roulette card shows it.
+- The **Closing Bell** rings when the quota is met or Disruption reaches Peak, then tolls 3 turns; the shop jumps on the third. Dropping below Peak stops a Bell that only Peak started.
+- A **missed quota** is a strike: in the next world the Auditors arrive a stage early (at Stirring). Three in a row and they come to repossess the shop.
+- New commands: `/sale safe`, `/sale mild`, `/sale severe`, `/buyback` to count a sale the story missed.
+- Scenario extras: `quotaMet`, `quotaMissed` and `quotaNote` hooks.
+
 ## World Roulette 1.4 (6 December 2026)
 
 - The shop now jumps on the Closing Bell's third toll itself (before, it jumped one turn later).
