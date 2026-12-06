@@ -240,7 +240,7 @@ ok(/\[In this reply: the jump\. The only ones present in the new world are the p
   }
   ok(/Left behind in The Kingdom of Ever-After and not in this world: [^.]*The Three Little Pigs/.test(after), "the turn after the jump still names who stayed behind");
 }
-ok(/Only characters in the Bedroom at the final toll travel with you/.test(card(x, "World Roulette").entry), "World Roulette card states the bedroom rule");
+ok(/The shop jumps on the Closing Bell's third toll\. You always go with it; of everyone else, only characters in the Bedroom \(or its bathroom\)/.test(card(x, "World Roulette").entry), "World Roulette card states the bedroom rule");
 // next jump: those left behind stay left behind; nobody in the bedroom -> nobody comes
 x.Math.random = () => 0.9;
 for (let i = 0; i < 3; i++) turn(x, "> wait", "Tilly hums.");
@@ -255,7 +255,7 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
 {
   const y = world();
   vm.runInContext(`var WorldRouletteExtra = {
-    nextWorld: r => ({ world: "Testland", idea: "a test world", info: { name: "Testland", tech: "none", money: "beans", rulers: "nobody", catalogue: "a slate" }, skipFamiliar: ["Lyra"] }),
+    nextWorld: r => ({ world: "Testland", idea: "a test world", info: { name: "Testland", tech: "none", money: "beans", rulers: "nobody", catalogue: "a slate" }, skipFamiliar: ["Elara"] }),
     travellers: (list, r) => list.concat(["Elena"]),
     afterJump: r => { r.extraRan = true; },
     arrivalLine: r => "[EXTRA LINE]",
@@ -267,8 +267,8 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
   ok(R(y).seenOut === true, "extras: output hook sees the story");
   ok(R(y).travellers.includes("Elena") && /Party: [^\n]*Elena/.test(card(y, "Current Scene").entry), "extras: travellers adjusted");
   ok(R(y).needInfo === false && /Name: Testland/.test(card(y, "Current World").entry) && /The Catalogue here: a slate/.test(card(y, "Current World").entry), "extras: world details given, so no hidden world-details turn");
-  turn(y, "> Lyra waves.");
-  ok(!(R(y).info.familiar || []).includes("Lyra"), "extras: skipFamiliar");
+  turn(y, "> Elara waves.");
+  ok(!(R(y).info.familiar || []).includes("Elara"), "extras: skipFamiliar");
   const y2 = world();
   vm.runInContext(`var WorldRouletteExtra = { nextWorld: () => { throw new Error("boom"); } };`, y2);
   for (let i = 0; i < 6; i++) turn(y2, "> wait");
