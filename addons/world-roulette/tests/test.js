@@ -160,7 +160,7 @@ ok(!/[HW][HW]/.test(seq8.join("")), "never two hidden turns in a row");
 ok(wcard && wcard.type === "lore" && /Name: Gearholm/.test(wcard.entry) && /Technology and magic: steam engines, no magic/.test(wcard.entry) && /Money: brass cogs/.test(wcard.entry) && /Who's in charge: the Guild of Gears/.test(wcard.entry), "Current World card filled in");
 const cat8 = card(x, "The Catalogue").entry;
 ok(/The Catalogue here: a brass-bound ledger with ticking gears/.test(wcard.entry), "Current World card: what the Catalogue looks like here");
-ok(/^Current form: a brass-bound ledger with ticking gears\.$/m.test(cat8) && cat8.match(/Current form/g).length === 1 && /Current form[^\n]*\n\n\[Forge\]/.test(cat8), "the Catalogue card's form changes, above its [Forge] block");
+ok(/^Current form: a brass-bound ledger with ticking gears\.$/m.test(cat8) && cat8.match(/Current form/g).length === 1 && /Current form[^\n]*\n(Sales quota[^\n]*\n)?\n\[Forge\]/.test(cat8), "the Catalogue card's form changes, above its [Forge] block");
 ok(/The Catalogue, the player's ordering tablet, has changed its form/.test(jumpNote8), "the arrival note says the Catalogue changed form");
 ok(/The shop here: a riveted brass workshop with porthole windows/.test(wcard.entry), "Current World card: what the shop looks like here");
 ok(/reshaped itself completely to fit this world's own look and style[^.]*nothing like it did in The Kingdom of Ever-After/.test(jumpNote8), "the arrival note: the shop looks nothing like the old world's");
@@ -324,6 +324,23 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
   const a = turn(y, "> wait"), b = turn(y, "> wait");
   ok(toll(a.c) === "2" && /The third toll/.test(b.c), "extras start(): one toll already rung, so toll 2, then the jump");
   ok(/Location: the Emporium/.test(card(y, "Elena").entry) && /Elena came along too, as they always travel with the shop/.test(b.c), "a traveller added by an extra (not in the bedroom) arrives in the shop");
+}
+
+// 1.5 (writer's notes): the quota on the Catalogue card; the Auditors' quiet reactions; the goods categories
+{
+  const y = world(); y.storyCards.push({ title: "The Catalogue", type: "equipment", keys: "Catalogue", entry: "The player's ordering tablet.\n\n[Forge]\nOwner: the player" }); for (let i = 0; i < 4; i++) turn(y, "> wait");
+  ok(/^Sales quota: 0 of 3 sales in this world\.$/m.test(card(y, "The Catalogue").entry), "the Catalogue card shows the new world's quota");
+  const calm = turn(y, "> wait", undefined, "A boy buys a kite. ##sale|a kite|safe##");
+  const c1 = turn(y, "> wait");
+  ok(/^Sales quota: 1 of 3 sales in this world\.$/m.test(card(y, "The Catalogue").entry), "the Catalogue's quota line counts sales");
+  ok(!/makes a small tick/.test(c1.c), "no Auditor reaction while they aren't in this world (Calm)");
+  turn(y, "/disruption unstable");
+  turn(y, "> wait", undefined, "A woman buys soap. ##sale|soap|safe##");
+  let t1 = turn(y, "> wait"); while (t1.hidden) t1 = turn(y, "> wait");
+  ok(/one of the Auditors makes a small tick in their ledger/.test(t1.c), "Unstable: a safe sale gets a small tick in a ledger");
+  let t2 = turn(y, "> wait"); while (t2.hidden) t2 = turn(y, "> wait");
+  ok(!/small tick/.test(t2.c), "the reaction is shown once");
+  ok(/simple medicine/.test(t2.c) && /mass-production machines/.test(t2.c) && /Mortise disapproves loudly/.test(t2.c), "the note lists the goods categories and makes dangerous sales tempting");
 }
 
 console.log(fails ? fails + " failed" : "all passed");

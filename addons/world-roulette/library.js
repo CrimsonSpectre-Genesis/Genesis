@@ -213,6 +213,8 @@ const WorldRoulette = (() => {
     if (/^buy-?back$/.test(k)) { setStage((r.stage || 0) - 1); r.lastSale = "bought back: " + (item || "something"); return; }
     r.sales = (r.sales || 0) + 1;
     r.lastSale = (item || "something") + " (" + k + ")";
+    if (k !== "mild" && (k === "severe" || r.reactTurn !== turn())) { r.react = k; r.reactTurn = turn(); }
+    catalogueQuota();
     if (k === "mild") setStage((r.stage || 0) + 1);
     else if (k === "severe") setStage((r.stage || 0) + 2);
   }
@@ -310,7 +312,7 @@ const WorldRoulette = (() => {
     r.early = r.quotaResult === "missed";            // the Auditors arrive a stage early in the next world
     r.worldsDone = (r.worldsDone || 0) + 1;
     r.quota = Math.min(CFG.quotaMax, CFG.quotaStart + (r.worldsDone - 1) * CFG.quotaStep);
-    r.sales = 0; r.lastSale = "";
+    r.sales = 0; r.lastSale = ""; r.react = ""; catalogueQuota();
     r.ringing = false; r.tolls = null; r.bellWhy = "";
     setStage(0);
     // the bedroom rule: who came along, who stayed, and whether someone is sick (about 1 jump in 3)
@@ -375,13 +377,18 @@ const WorldRoulette = (() => {
     if (c.entry !== text) c.entry = text;
     r.worldWritten = c.entry;
   }
-  // the player's Catalogue card (if the scenario has one) says what it looks like in this world
-  function catalogueForm(form) {
+  // the player's Catalogue card (if the scenario has one) says what it looks like in this world, and the quota
+  function catalogueForm(form) { catalogueLine("Current form", form); }
+  function catalogueQuota() {
+    const r = R();
+    catalogueLine("Sales quota", r.quota ? (r.sales || 0) + " of " + r.quota + " sales in this world" : "none in this world");
+  }
+  function catalogueLine(label, value) {
     const c = storyCards.find(x => x && /^(the )?catalogue$/i.test((x.title || "").trim()));
     if (!c) return;
-    const line = "Current form: " + form + ".";
+    const line = label + ": " + value + ".", re = new RegExp("^" + label + ":.*$", "m");
     const e = c.entry || "";
-    if (/^Current form:.*$/m.test(e)) c.entry = e.replace(/^Current form:.*$/m, line);
+    if (re.test(e)) c.entry = e.replace(re, line);
     else { const k = e.indexOf("\n["); c.entry = k >= 0 ? e.slice(0, k).replace(/\s+$/, "") + "\n" + line + "\n" + e.slice(k) : e.replace(/\s+$/, "") + "\n" + line; }
   }
   function spotFamiliar(text) {
@@ -407,7 +414,7 @@ const WorldRoulette = (() => {
       (r.quota ? "The sales quota for this world is " + r.quota + " sales. " : "") + (typeof extra === "string" && extra ? extra + " " : "");
   }
   // asks the AI to tag each sale, so the script can count it (the tags are removed from the story)
-  const SALE_ASK = "If anyone buys something from the shop in your reply, end the reply with one tag per sale: ##sale|what was sold|safe## for an ordinary item that won't upset this world, ##sale|what was sold|mild## if it will shake things up a little, ##sale|what was sold|severe## for weapons, plagues and world-changers; or ##sale|what was bought back|buyback## when the player buys something back. No tag if nothing was sold.";
+  const SALE_ASK = "Customers want dangerous goods most and pay best for them; Tilly loves the money, Mortise disapproves loudly, and the choice is always the player's. If anyone buys something from the shop in your reply, end the reply with one tag per sale: ##sale|what was sold|safe## for everyday comforts and harmless things (food, clothes, books, toys, ordinary tools, simple medicine, harmless gadgets), ##sale|what was sold|mild## for useful goods that shake up local life (tech that undercuts local trades, vehicles, communication devices, minor magic), ##sale|what was sold|severe## for weapons, explosives, plagues, mass-production machines and anything that shifts power between factions or rewrites this world's rules; or ##sale|what was bought back|buyback## when the player buys something back. No tag if nothing was sold.";
   function stageNote() {
     const r = R();
     if (r.arrivalTurn === turn() && r.arrivalIdea) {
@@ -430,7 +437,7 @@ const WorldRoulette = (() => {
     const here = "This world: " + (w.name ? w.name + ", " : "") + (r.arrivalIdea && r.ideaWorld === r.world ? r.arrivalIdea : (w.idea || r.world || "unknown")) + ". " +
       (w.tech ? "Technology and magic: " + w.tech + ". " : "") + (w.money ? "Money: " + w.money + ". " : "") +
       "The shop looks like it belongs in this world" + (w.shop ? ": " + w.shop : "") + ". " + ONLY_HERE + " " +
-      (r.quota ? "Sales this world: " + (r.sales || 0) + " of a " + r.quota + "-sale quota. " : "") +
+      (r.quota ? "Sales this world: " + (r.sales || 0) + " of a " + r.quota + "-sale quota. " : "") + auditorReaction(r) +
       // for a few turns after a jump, name who stayed behind so they don't wander back into the story
       ((r.leftBehind || []).length && r.arrivalTurn && turn() - r.arrivalTurn <= 6 ? "Left behind in " + r.prevWorld + " and not in this world: " + r.leftBehind.slice(0, 12).join(", ") + ". " : "");
     if (r.ringing) {
@@ -450,6 +457,13 @@ const WorldRoulette = (() => {
     }
   }
 
+  // a quiet reaction from the Auditors to the last sale, only while they are in this world
+  function auditorReaction(r) {
+    if (!r.react || turn() - (r.reactTurn || 0) > 1) return "";
+    if (!(r.stage >= 3 || (r.early && r.stage >= 2))) return "";
+    return r.react === "severe" ? "Outside, one of the Auditors slowly turns a page in their ledger (show it briefly; never explain it). " :
+      r.react === "safe" ? "Outside, one of the Auditors makes a small tick in their ledger (show it briefly; never explain it). " : "";
+  }
   function stageLine(r) {
     const aud = r.early ? 2 : 3;                    // after a missed quota, the Auditors turn up a stage early
     const repo = r.repo ? " This time they have come to repossess the shop: for once, they will try to get inside it." : "";
@@ -559,6 +573,7 @@ const WorldRoulette = (() => {
         r.started = true;
         // the starting world has a quota unless it opens with the Bell already ringing (at Peak)
         if (!r.quota && r.stage < 5) r.quota = CFG.quotaStart;
+        catalogueQuota();
         X("start", r);
       }
       if (r.force) jump();

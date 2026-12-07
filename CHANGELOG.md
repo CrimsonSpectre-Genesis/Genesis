@@ -8,6 +8,7 @@
 - A **missed quota** is a strike: in the next world the Auditors arrive a stage early (at Stirring). Three in a row and they come to repossess the shop.
 - New commands: `/sale safe`, `/sale mild`, `/sale severe`, `/buyback` to count a sale the story missed.
 - Scenario extras: `quotaMet`, `quotaMissed` and `quotaNote` hooks.
+- (7 December) The AI's sale guide lists what counts as safe, mild and severe, and customers want dangerous goods most, so the choice stays the player's. A "The Catalogue" card (if the scenario has one) gets a "Sales quota" line. While the Auditors are in the world, a safe sale gets a small tick in a ledger and a severe one a slow page turn, never explained.
 
 ## World Roulette 1.4 (6 December 2026)
 
