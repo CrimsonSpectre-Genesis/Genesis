@@ -9,7 +9,9 @@ After a playtest: sales weren't being counted.
 - When the player types a trade, a short reminder about the tags goes at the very end of the context.
 - **Free mode** (switched on by a scenario extra): no quotas, no strikes, no Auditors, and Peak no longer rings the Bell. With free travel on, a "Destinations" card lists every world idea, and `/travel <world>` (or "travel to <world>") takes the shop there; `/travel random` picks one.
 - The scenario it was made for is now called **Between Worlds : The Emporium**, #1 in the Between Worlds series; the card and notes say so.
-- Tests: 113 checks.
+- A typed turn never gets the hidden world-details turn, even if the input script didn't see it (the newest history entry is the player's own action).
+- Scenario extras can hush the usual notes (`r.hush`) and replace a reply with their own text (`output` returns `{ replace }`), so a scripted ending shows word for word.
+- Tests: 114 checks.
 
 ## World Roulette 1.5 (6 December 2026)
 

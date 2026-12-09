@@ -375,5 +375,16 @@ ok(R(y2).sales === 4 && R(y2).stage === 2, "no tag: the typed sale counts (3 loa
   ok(R(y).world === "A candy kingdom at war" && !R(y).quota, "/travel <world> works too; still no quota");
 }
 
+// a typed turn whose input the script never saw (history says it was a "do") never gets the hidden world-details turn
+{
+  const y = world(); for (let i = 0; i < 4; i++) turn(y, "> wait");
+  R(y).needInfo = true; R(y).infoTries = 0; R(y).arrivalTurn = -1;
+  y.history.push({ text: "Story so far.", type: "continue" });
+  y.history.push({ text: "> You brace for the toll.", type: "do" });
+  y.info.actionCount++;
+  const c = y.W.Context(y.GC("Plot...\nThe shop hums.\n> You brace for the toll.").text).text;
+  ok(!/WORLD UPDATE|##name\|$/.test(c), "a typed turn (history type do) never gets the world-details turn");
+}
+
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

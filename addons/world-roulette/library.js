@@ -541,6 +541,8 @@ const WorldRoulette = (() => {
                                  to choose the next world yourself, or nothing for a random one
        travellers(list, r)       return the list of characters who travel at this jump
        afterJump(r)              after the jump (cards, party and notes are already updated)
+       output(text, r)           a reply (read only); return { replace: "..." } to show that text instead
+       (r.hush = true            hides the usual World Roulette notes while an extra plays out an ending)
        arrivalNote(r)            text that replaces the usual arrival note
        arrivalLine(r)            one more line at the very end of the arrival turn's context,
                                  or { replace: "..." } to use instead of the usual "who came along" line
@@ -623,10 +625,11 @@ const WorldRoulette = (() => {
 
       const t = turn();
       const newTurn = t !== r.lastTurn;
-      const typed = !!r.typed; r.typed = false;
       // the first Continue after a jump: one hidden turn to fill in the "Current World" card
       // (never on a typed turn, never right after another hidden turn, at most twice per world)
       const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+      // a typed turn: the input script saw it, or the newest history entry is the player's own action
+      const typed = !!r.typed || (!!h && /^(do|say|story|see)$/i.test(h.type || "")); r.typed = false;
       const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
       if ((r.needInfo && newTurn && !typed && !afterHidden && !r.force && r.arrivalTurn !== t && (r.infoTries || 0) < 2) || (r.infoTurn === t && !newTurn)) {
         r.lastTurn = t; r.infoTurn = t; r.infoNow = true; r.infoTries = (r.infoTries || 0) + (newTurn ? 1 : 0);
@@ -666,9 +669,12 @@ const WorldRoulette = (() => {
       // the story cards in this turn's context still say who was where before the jump: update them there too
       for (const [a, b] of swaps) if (a && text.includes(a)) text = text.split(a).join(b);
 
-      const note = "\n[World Roulette: " + stageNote() + "]\n";
-      const i = text.lastIndexOf("\n");
-      text = (i > 0 && text.length - i <= CFG.noteWindow) ? text.slice(0, i) + note + text.slice(i) : text.replace(/\s+$/, "") + note;
+      // a scenario extra can hush the usual notes (an ending is playing out)
+      if (!r.hush) {
+        const note = "\n[World Roulette: " + stageNote() + "]\n";
+        const i = text.lastIndexOf("\n");
+        text = (i > 0 && text.length - i <= CFG.noteWindow) ? text.slice(0, i) + note + text.slice(i) : text.replace(/\s+$/, "") + note;
+      }
       // the "show it now" line goes at the very end, where the AI follows it best
       // the arrival goes at the very end as well, with who stayed behind by name, so nobody from the old world turns up
       if (r.arrivalTurn === t && r.arrivalIdea) {
@@ -681,10 +687,11 @@ const WorldRoulette = (() => {
         text = text.replace(/\s+$/, "") + "\n" + line + "\n";
         if (typeof extra === "string" && extra) text = text.replace(/\s+$/, "") + "\n" + extra + "\n";
       }
-      if (newTurn && typed && !r.free && /\b(sell|sells|sold|selling|buy|buys|bought|purchas\w*|trade|trades|deal|pays?|paid|haggle\w*)\b/i.test(r.saleInput || ""))
+      if (newTurn && typed && !r.free && !r.hush && /\b(sell|sells|sold|selling|buy|buys|bought|purchas\w*|trade|trades|deal|pays?|paid|haggle\w*)\b/i.test(r.saleInput || ""))
         text = text.replace(/\s+$/, "") + "\n[If anything is sold in this reply, end it with one ##sale|item|safe, mild or severe|how many## tag for each different item.]\n";
       const endLine = X("endLine", r, t);
       if (typeof endLine === "string" && endLine) text = text.replace(/\s+$/, "") + "\n" + endLine + "\n";
+      if (r.hush) r.showStage = undefined;
       if (r.showStage === 2) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world, sooner than usual because the shop is behind on its quotas. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 3) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world for the first time. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
       if (r.showStage === 4) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors close in. The grey-coated figures are nearer than before, and one of their proxies tries a new lure to get the player outside the shop.]\n";
@@ -715,7 +722,9 @@ const WorldRoulette = (() => {
       // (Unstable: the Auditors appear; Critical: they come closer or try a lure)
       const shown = r.showStage === 4 ? /\b(lure|lures|lured|prox(y|ies)|closer|closing in|approach|step(s|ped)? (forward|closer))/i : /auditor|gr[ae]y[- ]coat|ledger/i;
       if (r.showStage !== undefined && shown.test(text || "")) r.showStage = undefined;
-      X("output", text, r);
+      // a scenario extra can replace the reply with its own scripted text (an ending, written exactly)
+      const ox = X("output", text, r);
+      if (ox && typeof ox === "object" && typeof ox.replace === "string" && /[^\s\u200B]/.test(text || "")) text = ox.replace;
       // the sale tags the AI added: count them (at most 3 per reply) and take them out of the story
       if (!r.infoNow) {
         let m, n = 0; SALE_TAG.lastIndex = 0;
