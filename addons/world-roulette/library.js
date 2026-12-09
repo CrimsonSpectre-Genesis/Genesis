@@ -1,5 +1,8 @@
 /* ==================================================================
-   WORLD ROULETTE 1.5  -  a Genesis support script (add-on)
+   WORLD ROULETTE 1.6  -  a Genesis support script (add-on)
+   1.6: sales count quantities and several items, forgiving sale tags, and a
+   sale the AI forgets to tag is counted from what the player typed. Free
+   mode for scenario extras: no quotas, no Auditors, travel by choice.
    1.5: sales and quotas. Disruption no longer rises with turns: it rises
    with damaging goods sold (the AI tags each sale: safe, mild +1 stage,
    severe +2; a buy-back lowers it by one). Every sale counts toward the
@@ -192,6 +195,7 @@ const WorldRoulette = (() => {
       "\nQuotas met: " + (r.met || 0) + " · Missed in a row: " + (r.strikes || 0) + " of " + CFG.strikesForRepo +
       "\nEvery sale counts toward the quota. Damaging goods raise Disruption (mild +1, severe +2); a buy-back lowers it by one. The Closing Bell rings when the quota is met or Disruption reaches Peak.\n\n" +
       "Worlds visited: " + ((r.visited || []).join("; ") || "none yet") + "\n\n" +
+      (r.travel ? "Free travel: type /travel <world> (any world on the \"Destinations\" card, or one you've visited), or /travel random.\n\n" : "") +
       "The shop jumps on the Closing Bell's third toll. You always go with it; of everyone else, only characters in the Bedroom (or its bathroom) at that moment come along.\n\n" +
       "Status: " + status;
     if (c && c.entry !== e) c.entry = e;
@@ -208,19 +212,65 @@ const WorldRoulette = (() => {
   }
   const quotaMet = () => { const r = R(); return !!r.quota && (r.sales || 0) >= r.quota; };
   // a sale from the story (or a command): every sale counts toward the quota; damaging ones raise Disruption
-  function sale(kind, item) {
-    const r = R(), k = lc(kind);
-    if (/^buy-?back$/.test(k)) { setStage((r.stage || 0) - 1); r.lastSale = "bought back: " + (item || "something"); return; }
-    r.sales = (r.sales || 0) + 1;
-    r.lastSale = (item || "something") + " (" + k + ")";
+  // how many: "3", "three", "a dozen", "x3", "a pair of"
+  const NUMS = { a: 1, an: 1, one: 1, single: 1, two: 2, pair: 2, couple: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12, twenty: 20, fifty: 50, hundred: 100 };
+  function qtyOf(q, item) {
+    const n = v => { v = lc(v); if (/^\d+$/.test(v)) return parseInt(v, 10); return NUMS[v] || 0; };
+    let k = n(q || "");
+    if (!k) { const m = /(?:^|\s)x\s*(\d+)\b|\b(\d+)\s*x\b/i.exec(item || ""); if (m) k = parseInt(m[1] || m[2], 10); }
+    if (!k) { const m = /^\s*(?:(\d+)|(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|fifty|hundred|a dozen|a pair of|a couple of|dozens? of)\b)/i.exec(item || ""); if (m) k = m[1] ? parseInt(m[1], 10) : n(m[2].replace(/^a\s+|\s+of$/gi, "").replace(/s$/, "")); }
+    return Math.max(1, Math.min(k || 1, 99));
+  }
+  function kindOf(k) {
+    k = lc(k).replace(/[^a-z]/g, "");
+    if (/^(safe|harmless|ordinary|normal|none|low)$/.test(k)) return "safe";
+    if (/^(mild|minor|moderate|medium|some)$/.test(k)) return "mild";
+    if (/^(severe|dangerous|major|high|extreme|damaging)$/.test(k)) return "severe";
+    if (/^(buyback|boughtback|refund|returned)$/.test(k)) return "buyback";
+    return "";
+  }
+  // when the AI forgets its tags: what the player typed ("You sell three lamps and a rifle to the duke")
+  const SEVERE_GOODS = /\b(guns?|rifles?|pistols?|shotguns?|revolvers?|machine ?guns?|rockets?|launchers?|missiles?|bombs?|grenades?|explosives?|dynamite|tnt|mines?|weapons?|swords?|blades?|plasma|lasers?|flamethrowers?|poisons?|plagues?|viruses?|nukes?|nuclear|tanks?|cannons?|artillery|ammo|ammunition|bullets?|factory|factories|printing press|assembly line|mass[- ]production)\b/i;
+  const MILD_GOODS = /\b(cars?|trucks?|vans?|bikes?|bicycles?|motorbikes?|motorcycles?|tractors?|engines?|generators?|solar|phones?|smartphones?|radios?|walkie[- ]talkies?|computers?|laptops?|tablets?|drones?|cameras?|printers?|typewriters?|machines?|robots?|batteries|batter(y)|torches|flashlights?|lamps?|medicines?|antibiotics?|vaccines?|fertili[sz]ers?|seeds?|telescopes?|microscopes?|maps?|magic)\b/i;
+  function salesFromInput(text) {
+    const t = (text || "").replace(/^\s*>\s*/, "");
+    const m = /\b(sell|sells|sold|selling)\b\s+(?:them\s+|him\s+|her\s+)?(.+?)(?:\s+\b(?:to|for|at)\b\s|[.!?]|$)/i.exec(t);
+    if (!m) return [];
+    const before = t.slice(0, m.index);
+    if (/\b(refuse|refuses|won't|will not|don't|do not|not|never|try|tries|trying|offer|offers|want|wants|could|would|might|ask|asks)\b[^.!?]*$/i.test(before)) return [];
+    return m[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/i).map(x => x.trim()).filter(x => x && !/^(it|them|this|that|these|those)$/i.test(x)).slice(0, 8)
+      .map(x => [SEVERE_GOODS.test(x) ? "severe" : MILD_GOODS.test(x) ? "mild" : "safe", x, ""]);
+  }
+  function sale(kind, item, qty) {
+    const r = R(), k = kindOf(kind) || "safe";
+    if (k === "buyback") { setStage((r.stage || 0) - 1); r.lastSale = "bought back: " + (item || "something"); return; }
+    const n = qtyOf(qty, item);
+    r.sales = (r.sales || 0) + n;
+    r.lastSale = (item || "something") + (n > 1 ? " (x" + n + ", " : " (") + k + ")";
     if (k !== "mild" && (k === "severe" || r.reactTurn !== turn())) { r.react = k; r.reactTurn = turn(); }
     catalogueQuota();
     if (k === "mild") setStage((r.stage || 0) + 1);
     else if (k === "severe") setStage((r.stage || 0) + 2);
   }
-  const SALE_TAG = /##\s*sale\s*\|\s*([^#\n|]*?)\s*\|\s*(safe|mild|severe|buy-?back)\s*##/gi;
+  // ##sale|item|kind## or ##sale|item|kind|how many##; forgiving about the brackets and the kind's wording
+  const SALE_TAG = /(?:##|\[\[?|\{\{?)\s*sale\s*[|:]\s*([^#\]\}\n|]*?)\s*\|\s*([a-z][a-z -]*?)\s*(?:\|\s*([a-z0-9 ]*?)\s*)?(?:##|\]\]?|\}\}?)/gi;
+  const SALE_STRIP = /(?:##|\[\[?|\{\{?)\s*sale\s*[|:][^#\]\}\n]*(?:##|\]\]?|\}\}?)/gi;
+  // a destination by name: one of the world ideas, or a world already visited
+  function destination(want) {
+    const r = R(), words = want.split(/\s+/).filter(w => w.length > 2);
+    const all = SEEDS.concat((r.visited || []).filter(v => !SEEDS.some(s => s[0] === v)).map(v => [v, v]));
+    let best = null, score = 0;
+    for (const s of all) {
+      const name = lc(s[0]);
+      if (name === want || name.replace(/^(a|an|the)\s+/, "") === want) return s;
+      const sc = words.filter(w => name.includes(w)).length;
+      if (sc > score) { score = sc; best = s; }
+    }
+    return score ? best : null;
+  }
   function pickSeed() {
     const r = R();
+    if (r.dest) { const d = r.dest; r.dest = null; return d; }
     r.used = r.used || [];
     if (r.used.length >= SEEDS.length) r.used = [];
     const free = SEEDS.map((_, i) => i).filter(i => !r.used.includes(i));
@@ -307,11 +357,12 @@ const WorldRoulette = (() => {
       if (quotaMet()) { r.met = (r.met || 0) + 1; r.strikes = 0; r.quotaResult = "met"; X("quotaMet", r.met, r); }
       else { r.strikes = (r.strikes || 0) + 1; r.quotaResult = "missed"; X("quotaMissed", r.strikes, r); }
     }
+    if (r.free) { r.quotaResult = ""; r.strikes = 0; }
     r.repo = r.quotaResult === "missed" && r.strikes >= CFG.strikesForRepo;
     if (r.repo) r.strikes = 0;
     r.early = r.quotaResult === "missed";            // the Auditors arrive a stage early in the next world
     r.worldsDone = (r.worldsDone || 0) + 1;
-    r.quota = Math.min(CFG.quotaMax, CFG.quotaStart + (r.worldsDone - 1) * CFG.quotaStep);
+    r.quota = r.free ? 0 : Math.min(CFG.quotaMax, CFG.quotaStart + (r.worldsDone - 1) * CFG.quotaStep);
     r.sales = 0; r.lastSale = ""; r.react = ""; catalogueQuota();
     r.ringing = false; r.tolls = null; r.bellWhy = "";
     setStage(0);
@@ -414,7 +465,7 @@ const WorldRoulette = (() => {
       (r.quota ? "The sales quota for this world is " + r.quota + " sales. " : "") + (typeof extra === "string" && extra ? extra + " " : "");
   }
   // asks the AI to tag each sale, so the script can count it (the tags are removed from the story)
-  const SALE_ASK = "Customers want dangerous goods most and pay best for them; Tilly loves the money, Mortise disapproves loudly, and the choice is always the player's. If anyone buys something from the shop in your reply, end the reply with one tag per sale: ##sale|what was sold|safe## for everyday comforts and harmless things (food, clothes, books, toys, ordinary tools, simple medicine, harmless gadgets), ##sale|what was sold|mild## for useful goods that shake up local life (tech that undercuts local trades, vehicles, communication devices, minor magic), ##sale|what was sold|severe## for weapons, explosives, plagues, mass-production machines and anything that shifts power between factions or rewrites this world's rules; or ##sale|what was bought back|buyback## when the player buys something back. No tag if nothing was sold.";
+  const SALE_ASK = "Customers want dangerous goods most and pay best for them; Tilly loves the money, Mortise disapproves loudly, and the choice is always the player's. If anyone buys something from the shop in your reply, end the reply with one tag for each different item sold, with how many: ##sale|what was sold|safe|1## for everyday comforts and harmless things (food, clothes, books, toys, ordinary tools, simple medicine, harmless gadgets), ##sale|what was sold|mild|1## for useful goods that shake up local life (tech that undercuts local trades, vehicles, communication devices, minor magic), ##sale|what was sold|severe|1## for weapons, explosives, plagues, mass-production machines and anything that shifts power between factions or rewrites this world's rules; or ##sale|what was bought back|buyback## when the player buys something back. No tag if nothing was sold.";
   function stageNote() {
     const r = R();
     if (r.arrivalTurn === turn() && r.arrivalIdea) {
@@ -448,6 +499,7 @@ const WorldRoulette = (() => {
     }
     switch (r.stage) {
       case 5: {
+        if (r.free) return here + stageLine(r) + " " + SALE_ASK;
         const n = CFG.tolls - (r.tolls === null ? CFG.tolls : r.tolls) + 1;
         return here + "Disruption is at Peak. The Closing Bell is ringing (toll " + Math.min(n, CFG.tolls) + " of " + CFG.tolls + "). When it falls silent, the player and the shop will vanish to another world. " +
           "At the third toll the shop vanishes from this world. Only those inside the player's bedroom (through the door behind the counter, with its attached bathroom) at that moment will come along; everyone else, the Auditors included, stays behind. The player always goes with the shop, even from outside it. " +
@@ -459,12 +511,15 @@ const WorldRoulette = (() => {
 
   // a quiet reaction from the Auditors to the last sale, only while they are in this world
   function auditorReaction(r) {
-    if (!r.react || turn() - (r.reactTurn || 0) > 1) return "";
+    if (r.free || !r.react || turn() - (r.reactTurn || 0) > 1) return "";
     if (!(r.stage >= 3 || (r.early && r.stage >= 2))) return "";
     return r.react === "severe" ? "Outside, one of the Auditors slowly turns a page in their ledger (show it briefly; never explain it). " :
       r.react === "safe" ? "Outside, one of the Auditors makes a small tick in their ledger (show it briefly; never explain it). " : "";
   }
   function stageLine(r) {
+    if (r.free) return ["Disruption is Calm: hardly anyone knows the shop exists.", "Disruption is Noticed: word about the strange new shop is spreading.", "Disruption is Stirring: the shop's goods are starting to change this world.",
+      "Disruption is Unstable: factions fight over the shop's goods.", "Disruption is Critical: the shop's goods push this world toward chaos.", "Disruption is at Peak: the goods the player sold are causing chaos everywhere."][r.stage || 0] +
+      " The shop belongs to the player now: there are no quotas, and the Auditors no longer come." + (r.travel ? " The shop travels only when the player chooses, to any world they name." : "");
     const aud = r.early ? 2 : 3;                    // after a missed quota, the Auditors turn up a stage early
     const repo = r.repo ? " This time they have come to repossess the shop: for once, they will try to get inside it." : "";
     switch (r.stage) {
@@ -510,7 +565,18 @@ const WorldRoulette = (() => {
       const r = R();
       r.typed = true;                        // the player typed something (Continue never runs the input script)
       r.pendingInput = text;
+      r.saleInput = /^\s*\//.test(text) ? "" : text;
       X("input", text, r);
+      // free travel (a scenario extra turns it on): "/travel <world>", "/travel random", or "travel to <world>"
+      if (r.travel) {
+        const tm = /\/travel\b\s*([^\n]*)/i.exec(text) || /\b(?:travel|take the shop|jump)\s+(?:the shop\s+)?to\s+(?:the\s+)?([^.!?\n]+)/i.exec(text);
+        if (tm) {
+          const want = lc(tm[1]).replace(/^(a|an|the)\s+/, "");
+          const dest = !want || want === "random" ? null : destination(want);
+          if (dest || !want || want === "random") { r.dest = dest; r.force = true; r.dirty = true; }
+          if (/\/travel/i.test(tm[0])) { text = text.replace(/\/travel\b[^\n]*/i, ""); if (/^\s*(>\s*you(\s+say)?)?[\s"“”.,]*$/i.test(text)) return { text: ZW }; }
+        }
+      }
       let used = false;
       if (/\/bell\b/i.test(text)) { r.force = true; used = true; text = text.replace(/\/bell\b/gi, ""); }
       const sm = /\/(sale)(?:\s+(safe|mild|severe))?|\/(buy-?back)\b/i.exec(text);
@@ -579,17 +645,23 @@ const WorldRoulette = (() => {
       if (r.force) jump();
       else if (newTurn && r.arrivalTurn !== t) {
         // the Closing Bell rings when the quota is met or Disruption reaches Peak, and tolls once per turn
-        if (!r.ringing && (r.stage === 5 || quotaMet())) { r.ringing = true; r.bellWhy = quotaMet() ? "quota" : "peak"; if (typeof r.tolls !== "number") r.tolls = null; }
+        if (!r.ringing && !r.free && (r.stage === 5 || quotaMet())) { r.ringing = true; r.bellWhy = quotaMet() ? "quota" : "peak"; if (typeof r.tolls !== "number") r.tolls = null; }
         if (r.ringing) {
           r.tolls = r.tolls === null ? CFG.tolls : r.tolls - 1;
           if (r.tolls <= 1) jump();                // the shop goes on the third (last) toll itself
         }
       }
       // reaching Unstable or Critical in this world: ask the AI to show the Auditors, until the story does (at most 3 turns)
-      if ((r.stage === 3 || r.stage === 4 || (r.stage === 2 && r.early)) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
+      if (!r.free && (r.stage === 3 || r.stage === 4 || (r.stage === 2 && r.early)) && r.announced !== r.stage + ":" + (r.world || "")) { r.announced = r.stage + ":" + (r.world || ""); r.showStage = r.stage; r.showUntil = t + 3; }
       if (r.showStage !== undefined && (r.showStage !== r.stage || t > r.showUntil)) r.showStage = undefined;
       r.pendingInput = "";
-      writeCard(card, r.ringing ? "The Closing Bell is ringing." : "Watching. Next world: unknown.");
+      // free travel: a card listing every world the shop can go to
+      if (r.travel && !storyCards.some(c => c && c.title === "Destinations")) {
+        addStoryCard("destinations, where to travel", "", "lore");
+        const dc = storyCards.find(c => c && c.keys === "destinations, where to travel");
+        if (dc) { dc.title = "Destinations"; dc.entry = "Every world the shop can travel to now (type /travel <world>):\n" + SEEDS.map(x => "- " + x[0]).join("\n"); }
+      }
+      writeCard(card, r.ringing ? "The Closing Bell is ringing." : r.travel ? "Free travel: the shop goes where you choose." : "Watching. Next world: unknown.");
       writeWorldCard();
       // the story cards in this turn's context still say who was where before the jump: update them there too
       for (const [a, b] of swaps) if (a && text.includes(a)) text = text.split(a).join(b);
@@ -609,6 +681,8 @@ const WorldRoulette = (() => {
         text = text.replace(/\s+$/, "") + "\n" + line + "\n";
         if (typeof extra === "string" && extra) text = text.replace(/\s+$/, "") + "\n" + extra + "\n";
       }
+      if (newTurn && typed && !r.free && /\b(sell|sells|sold|selling|buy|buys|bought|purchas\w*|trade|trades|deal|pays?|paid|haggle\w*)\b/i.test(r.saleInput || ""))
+        text = text.replace(/\s+$/, "") + "\n[If anything is sold in this reply, end it with one ##sale|item|safe, mild or severe|how many## tag for each different item.]\n";
       const endLine = X("endLine", r, t);
       if (typeof endLine === "string" && endLine) text = text.replace(/\s+$/, "") + "\n" + endLine + "\n";
       if (r.showStage === 2) text = text.replace(/\s+$/, "") + "\n[In this reply: the Auditors arrive in this world, sooner than usual because the shop is behind on its quotas. Tall grey-coated figures with ledgers, whose faces nobody can remember, appear outside and silently watch the shop.]\n";
@@ -645,10 +719,13 @@ const WorldRoulette = (() => {
       // the sale tags the AI added: count them (at most 3 per reply) and take them out of the story
       if (!r.infoNow) {
         let m, n = 0; SALE_TAG.lastIndex = 0;
-        while ((m = SALE_TAG.exec(text || "")) && n < 3) { sale(m[2], m[1]); n++; }
+        while ((m = SALE_TAG.exec(text || "")) && n < 10) { if (kindOf(m[2])) { sale(m[2], m[1], m[3]); n++; } }
+        // no tags, but the player typed a sale: count it from what they typed
+        if (!n && r.saleInput) for (const [k, item, q] of salesFromInput(r.saleInput)) { sale(k, item, q); n++; }
         if (n) r.dirty = true;
+        r.saleInput = "";
       }
-      text = (text || "").replace(/##\s*sale\s*\|[^#\n]*##/gi, "").replace(/[ \t]+\n/g, "\n").replace(/\s+$/, "");
+      text = (text || "").replace(SALE_STRIP, "").replace(/[ \t]+\n/g, "\n").replace(/\s+$/, "");
     } catch (e) { log("World Roulette output error: " + e); }
     return { text: text };
   }

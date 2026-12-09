@@ -1,5 +1,15 @@
 # Changelog
 
+## World Roulette 1.6 (9 December 2026)
+
+After a playtest: sales weren't being counted.
+- **Quantities and several items:** a sale tag can say how many (`##sale|lamps|safe|3##`), and "3 lamps", "two rifles" or "a dozen eggs" in the item count too. Up to 10 tags per reply.
+- **Forgiving tags:** `## sale: item | kind ##` and `{{sale|...}}` work, and the kind can be worded loosely (harmless, minor, dangerous...).
+- **When the AI forgets the tags:** if the player typed a sale ("You sell three loaves of bread and a hunting rifle to the duke"), it's counted from what they typed, one entry per item, with weapons and the like counted as severe and useful machines as mild. A refusal or an offer ("you refuse to sell...", "you offer to sell...") doesn't count, and a reply that has tags isn't counted twice.
+- When the player types a trade, a short reminder about the tags goes at the very end of the context.
+- **Free mode** (switched on by a scenario extra): no quotas, no strikes, no Auditors, and Peak no longer rings the Bell. With free travel on, a "Destinations" card lists every world idea, and `/travel <world>` (or "travel to <world>") takes the shop there; `/travel random` picks one.
+- Tests: 113 checks.
+
 ## World Roulette 1.5 (6 December 2026)
 
 - **Sales and quotas.** Disruption no longer rises with turns (Auto rise is gone). The AI tags each sale in its reply (`##sale|item|safe##`, `mild`, `severe`, or `buyback`); the script counts them and removes the tags. Safe goods leave Disruption alone; mild +1 stage, severe +2; a buy-back lowers it by one.

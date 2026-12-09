@@ -105,7 +105,7 @@ x = world(); for (let i = 0; i < 4; i++) turn(x, "> wait");       // jumped: Cal
 ok(R(x).quota === 3 && R(x).sales === 0 && R(x).stage === 0, "a new world: Calm, quota 3");
 let rs = turn(x, "> You sell a loaf of bread.", undefined, "Old Bess pays two coppers for the bread.\n##sale|a loaf of bread|safe##");
 ok(R(x).sales === 1 && R(x).stage === 0 && !/##/.test(x.history[x.history.length - 1].text), "a safe sale counts and leaves Disruption alone; the tag is removed");
-ok(/If anyone buys something from the shop in your reply, end the reply with one tag per sale/.test(rs.c), "the note asks the AI to tag sales");
+ok(/If anyone buys something from the shop in your reply, end the reply with one tag for each different item sold, with how many/.test(rs.c), "the note asks the AI to tag sales");
 turn(x, "> wait", undefined, "The duke buys a flamethrower.\n##sale|a flamethrower|severe##");
 ok(R(x).sales === 2 && R(x).stage === 2, "a severe sale: +2 stages");
 turn(x, "> wait", undefined, "A farmer buys a tractor. ##sale|a tractor|mild##");
@@ -341,6 +341,38 @@ ok(!/is sick/.test(r10.c), "no one sick this time (random)");
   let t2 = turn(y, "> wait"); while (t2.hidden) t2 = turn(y, "> wait");
   ok(!/small tick/.test(t2.c), "the reaction is shown once");
   ok(/simple medicine/.test(t2.c) && /mass-production machines/.test(t2.c) && /Mortise disapproves loudly/.test(t2.c), "the note lists the goods categories and makes dangerous sales tempting");
+}
+
+// a story turn: retry while a hidden turn takes the slot
+function sturn(x, input, reply, out) { let r = turn(x, input, reply, out); for (let i = 0; i < 4 && r.hidden; i++) r = turn(x, input, reply, out); return r; }
+// 1.5 (user playtest): quantities, several items, forgiving tags, and sales the AI forgot to tag
+{
+  const y = world(); for (let i = 0; i < 4; i++) turn(y, "> wait");
+  const s0 = () => R(y).sales;
+  sturn(y, "> wait", undefined, "The baker buys lamps and bread. ##sale|lamps|safe|3## ##sale|a loaf of bread|safe##");
+  ok(s0() === 4 && R(y).stage === 0, "a quantity counts: 3 lamps + 1 loaf = 4 sales");
+  R(y).needInfo = false; sturn(y, "> wait", undefined, "Done. ## sale: two rifles | dangerous ##");
+ok(s0() === 6 && R(y).stage === 2, "forgiving tags: ## sale: two rifles | dangerous ## = 2 sales, severe");
+  ok(!/sale\|/.test(y.history[y.history.length - 1].text), "the forgiving tag is removed from the story");
+  const y2 = world(); for (let i = 0; i < 4; i++) turn(y2, "> wait");
+  sturn(y2, "> You sell three loaves of bread and a hunting rifle to the duke for ten gold.", undefined, "The duke pays and leaves happy.");
+ok(R(y2).sales === 4 && R(y2).stage === 2, "no tag: the typed sale counts (3 loaves safe, 1 rifle severe)");
+  sturn(y2, "> You refuse to sell the rocket launcher.", undefined, "The duke storms off.");
+  ok(R(y2).sales === 4, "a refusal doesn't count");
+  sturn(y2, "> You sell two radios.", undefined, "Sold. ##sale|two radios|mild|2##");
+  ok(R(y2).sales === 6 && R(y2).stage === 3, "with a tag, the typed sale isn't counted twice");
+}
+// free mode (a scenario extra sets r.free / r.travel): no quota, no Auditors, no Bell at Peak, travel by choice
+{
+  const y = world(); for (let i = 0; i < 4; i++) turn(y, "> wait");
+  R(y).free = true; R(y).travel = true; R(y).quota = 0;
+  let c = turn(y, "/disruption peak"); c = turn(y, "> wait"); while (c.hidden) c = turn(y, "> wait");
+  ok(!R(y).ringing && !/Closing Bell is ringing/.test(c.c) && /the Auditors no longer come/.test(c.c) && !/In this reply: the Auditors/.test(c.c), "free: Peak rings no Bell, no Auditors");
+  ok(card(y, "Destinations") && /A dinosaur jungle/.test(card(y, "Destinations").entry), "free travel: a Destinations card lists the worlds");
+  const j = turn(y, "> You open the Catalogue and travel to the dinosaur jungle.");
+  ok(R(y).world === "A dinosaur jungle" && /brand-new world/.test(j.c), "travel to <world>: the shop goes there");
+  turn(y, "/travel candy kingdom");
+  ok(R(y).world === "A candy kingdom at war" && !R(y).quota, "/travel <world> works too; still no quota");
 }
 
 console.log(fails ? fails + " failed" : "all passed");
