@@ -24,7 +24,7 @@
    money, who's in charge, Disruption, Familiar Names spotted). On the
    first Continue after a jump, World Roulette uses one hidden turn to
    have the AI fill it in (never right after another hidden turn).
-   Made for "The Emporium Between Worlds".
+   Made for "Between Worlds : The Emporium" (the Between Worlds series).
 
    Tracks how much the player's shop has disrupted the current world,
    and when the Closing Bell rings, sends the player and the shop to a
@@ -187,7 +187,7 @@ const WorldRoulette = (() => {
   function writeCard(c, status) {
     const r = R();
     const e =
-      "World Roulette\nA Genesis add-on for The Emporium Between Worlds. Tracks Disruption, and when the Closing Bell rings, sends the shop to a random new world.\n\n" +
+      "World Roulette\nA Genesis add-on for Between Worlds : The Emporium. Tracks Disruption, and when the Closing Bell rings, sends the shop to a random new world.\n\n" +
       "World Roulette: " + (r.on ? "on" : "off") + "\n\n" +
       "Current world: " + (r.world || "unknown") + "\n\n" +
       "Disruption: " + STAGES[r.stage] + "\nCalm, Noticed, Stirring, Unstable (the Auditors arrive), Critical (the Auditors close in), Peak (the Closing Bell rings). Edit it, or type /disruption up, /disruption down or /disruption <stage>.\n\n" +

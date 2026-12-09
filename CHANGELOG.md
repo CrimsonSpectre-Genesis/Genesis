@@ -8,6 +8,7 @@ After a playtest: sales weren't being counted.
 - **When the AI forgets the tags:** if the player typed a sale ("You sell three loaves of bread and a hunting rifle to the duke"), it's counted from what they typed, one entry per item, with weapons and the like counted as severe and useful machines as mild. A refusal or an offer ("you refuse to sell...", "you offer to sell...") doesn't count, and a reply that has tags isn't counted twice.
 - When the player types a trade, a short reminder about the tags goes at the very end of the context.
 - **Free mode** (switched on by a scenario extra): no quotas, no strikes, no Auditors, and Peak no longer rings the Bell. With free travel on, a "Destinations" card lists every world idea, and `/travel <world>` (or "travel to <world>") takes the shop there; `/travel random` picks one.
+- The scenario it was made for is now called **Between Worlds : The Emporium**, #1 in the Between Worlds series; the card and notes say so.
 - Tests: 113 checks.
 
 ## World Roulette 1.5 (6 December 2026)
