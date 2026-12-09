@@ -11,6 +11,7 @@ After a playtest: sales weren't being counted.
 - The scenario it was made for is now called **Between Worlds : The Emporium**, #1 in the Between Worlds series; the card and notes say so.
 - A typed turn never gets the hidden world-details turn, even if the input script didn't see it (the newest history entry is the player's own action).
 - Scenario extras can hush the usual notes (`r.hush`) and replace a reply with their own text (`output` returns `{ replace }`), so a scripted ending shows word for word.
+- A trip the player chose says so in the arrival note (no Bell, no third toll).
 - Tests: 114 checks.
 
 ## World Roulette 1.5 (6 December 2026)

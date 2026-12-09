@@ -472,8 +472,8 @@ const WorldRoulette = (() => {
       const own = X("arrivalNote", r);
       if (typeof own === "string" && own) return own;
       const inR = r.inRoom || r.travellers || [], ws = r.withShop || [];
-      return "The third toll of the Closing Bell has struck, and the shop has gone. To anyone outside, it simply vanished; inside, it felt like being sucked through a vortex. " +
-        "Anyone who was outside the shop at the third toll, the Auditors included, stayed behind in " + r.prevWorld + ". The player always goes with the shop: wherever they were, they arrive inside it. " +
+      return (r.travel ? "The player chose a new world in the Catalogue, and the shop has gone there; no Bell rang. To anyone outside, it simply vanished; inside, it felt like being sucked through a vortex. " : "The third toll of the Closing Bell has struck, and the shop has gone. To anyone outside, it simply vanished; inside, it felt like being sucked through a vortex. ") +
+        "Anyone who was outside the shop at that moment" + (r.free ? "" : ", the Auditors included,") + " stayed behind in " + r.prevWorld + ". The player always goes with the shop: wherever they were, they arrive inside it. " +
         "The shop now arrives in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
         "The shop has reshaped itself completely to fit this world's own look and style, inside and out (it looks nothing like it did in " + r.prevWorld + "); Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
         (inR.length ? "Inside the player's bedroom at the third toll, " + inR.join(" and ") + " came along through it. " : "") +

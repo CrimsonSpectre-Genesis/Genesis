@@ -370,7 +370,7 @@ ok(R(y2).sales === 4 && R(y2).stage === 2, "no tag: the typed sale counts (3 loa
   ok(!R(y).ringing && !/Closing Bell is ringing/.test(c.c) && /the Auditors no longer come/.test(c.c) && !/In this reply: the Auditors/.test(c.c), "free: Peak rings no Bell, no Auditors");
   ok(card(y, "Destinations") && /A dinosaur jungle/.test(card(y, "Destinations").entry), "free travel: a Destinations card lists the worlds");
   const j = turn(y, "> You open the Catalogue and travel to the dinosaur jungle.");
-  ok(R(y).world === "A dinosaur jungle" && /brand-new world/.test(j.c), "travel to <world>: the shop goes there");
+  ok(R(y).world === "A dinosaur jungle" && /brand-new world/.test(j.c) && /chose a new world in the Catalogue/.test(j.c) && !/third toll/.test(j.c), "travel to <world>: the shop goes there, no Bell");
   turn(y, "/travel candy kingdom");
   ok(R(y).world === "A candy kingdom at war" && !R(y).quota, "/travel <world> works too; still no quota");
 }
