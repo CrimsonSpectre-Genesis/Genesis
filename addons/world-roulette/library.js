@@ -476,9 +476,9 @@ const WorldRoulette = (() => {
         "Anyone who was outside the shop at that moment" + (r.free ? "" : ", the Auditors included,") + " stayed behind in " + r.prevWorld + ". The player always goes with the shop: wherever they were, they arrive inside it. " +
         "The shop now arrives in a brand-new world: " + r.arrivalIdea + ". Invent this world's name, people, places, money and rules from that idea, and make it vivid and surprising. " +
         "The shop has reshaped itself completely to fit this world's own look and style, inside and out (it looks nothing like it did in " + r.prevWorld + "); Tilly the talking register has already converted the money to the local currency and has opinions about it. The Catalogue, the player's ordering tablet, has changed its form to suit this world. " +
-        (inR.length ? "Inside the player's bedroom at the third toll, " + inR.join(" and ") + " came along through it. " : "") +
+        (inR.length ? "Inside the player's bedroom when the shop left, " + inR.join(" and ") + " came along through it. " : "") +
         (ws.length ? ws.join(" and ") + " came along too, as they always travel with the shop, and arrive inside it. " : "") +
-        (inR.length || ws.length ? "Nobody and nothing else from the old world came along. " : "Nobody from the old world came along: no one was in the player's bedroom at the third toll. ") +
+        (inR.length || ws.length ? "Nobody and nothing else from the old world came along. " : "Nobody from the old world came along: no one was in the player's bedroom when the shop left. ") +
         "The jump leaves the player" + (r.travellers && r.travellers.length ? " and " + r.travellers.join(" and ") : "") + " dizzy and disoriented" +
         (r.sick ? "; " + r.sick + " is sick" : "") + ". Tilly and Mortise, being a register and a workbench, are unaffected and make unhelpful remarks. " +
         ONLY_HERE + " Disruption here starts at Calm: no one knows the shop exists yet, and the Auditors are nowhere to be seen. " + quotaNews() + "Write the arrival now.";
