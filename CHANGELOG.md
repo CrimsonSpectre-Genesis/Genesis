@@ -1,5 +1,14 @@
 # Changelog
 
+## Ember Engine 1.2.2 (10 December 2026)
+
+After a player report (a 25-year-old character marked as under 18): fewer false blocks, with the safeguards unchanged.
+- **More ways of writing an age are read:** in words ("twenty-five years old"), in brackets ("Aria (25)") and "25 years of age". Before, a card with an age written like this counted as having no age, so any "kids" or "children" in it blocked the character.
+- **"minor" only counts when it means a person** ("she is a minor", "still a minor in her kingdom"), never "a minor noble" or "minor injuries".
+- **A stated age wins over looks:** an AI tag like "25, looks young" now counts as adult. Any age under 18 (including "fifteen") still blocks.
+- **The player's card wins:** if the player character's own card gives an adult age, an earlier misread from the AI no longer keeps Ember off for the rest of the adventure; adding `Age: 25` to the card clears it on the next turn. With no age on the card, the AI's tag still counts.
+- Tests: `addons/ember/tests/test122.js`.
+
 ## World Roulette 1.6 (9 December 2026)
 
 After a playtest: sales weren't being counted.

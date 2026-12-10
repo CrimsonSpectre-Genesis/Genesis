@@ -1,5 +1,11 @@
 /* ==================================================================
-   EMBER ENGINE 1.2.1  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.2.2  -  a Genesis support script (add-on)
+   1.2.2: fewer false "under 18" blocks. Ages written in words
+   ("twenty-five"), in brackets ("Aria (25)") or as "25 years of age" are
+   read; "minor" only counts when it means a person ("she is a minor"),
+   not "a minor noble" or "minor injuries"; a stated adult age in the
+   AI's tag wins over looks ("25, looks young"); and the player's own
+   adult Age on their card always wins, clearing any earlier misread.
    1.2.1: never runs a hidden update right after another hidden turn
    (its own or Genesis's), so players never hit two blank Continues in a row.
    Empty heart fields show "unknown" until the story reveals them.
@@ -96,17 +102,29 @@ const Ember = (() => {
   const listOf = s => (s || "").split(/\s*[;,]\s*/).map(x => x.trim()).filter(x => x && !/^(none|nothing|unknown|not yet known|n\/a|\?+|-+)$/i.test(x));
 
   /* ---------------- safeguards: who counts as under 18 ---------------- */
-  const MINOR_WORDS = new RegExp("\\b(child|children|kid|kids|kiddo|toddler|infant|baby girl|baby boy|minor|underage|under-age|" +
+  const MINOR_WORDS = new RegExp("\\b(child|children|kid|kids|kiddo|toddler|infant|baby girl|baby boy|underage|under-age|" +
     "preteen|pre-teen|tween|teen|teenager|teenaged|teenage|adolescent|juvenile|schoolgirl|schoolboy|" +
     "middle[- ]schooler|middle school student|high[- ]schooler|high school student|in high school|in middle school|" +
     "grade[- ]schooler|elementary school|junior high|young girl|young boy|little girl|little boy|" +
     "loli|lolita|shota|jailbait|not yet (an )?adult|not of age|under (the age of )?(18|eighteen))\\b", "i");
+  // "minor" as a person ("she is a minor", "a minor."), never "a minor noble" or "minor injuries"
+  const MINOR_PERSON = /\bminor\b(?=\s*(?:[.,;:!?)\]]|$|(?:and|but|or|who|so|in|under|herself|himself|themselves)\b))/im;
+  // number words to digits, so "twenty-five years old" reads as 25
+  const ONES = ["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"];
+  const TENS = ["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"];
+  function numWords(text) {
+    return (text || "").replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](one|two|three|four|five|six|seven|eight|nine))?\b/gi,
+      (m, t, o) => String(TENS.indexOf(t.toLowerCase()) * 10 + (o ? ONES.indexOf(o.toLowerCase()) : 0)))
+      .replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)(?=[- ]?(?:years?|yrs?)\b)/gi,
+      m => String(ONES.indexOf(m.toLowerCase())));
+  }
   const AGE_PATTERNS = [
-    /\b(\d{1,2})\s*(?:-|\s)?\s*(?:years?|yrs?)[- ]?old\b/gi,
+    /\b(\d{1,2})\s*(?:-|\s)?\s*(?:years?|yrs?)(?:[- ]?old|\s+of\s+age)\b/gi,
     /\bage[ds]?\s*[:=]?\s*(\d{1,2})\b/gi,
     /\b(\d{1,2})\s*(?:yo|y\/o)\b/gi
   ];
   function youngestAge(text) {
+    text = numWords(text);
     let min = null;
     for (const re of AGE_PATTERNS) {
       re.lastIndex = 0;
@@ -120,14 +138,14 @@ const Ember = (() => {
   }
   function looksMinor(text) {
     if (!text) return false;
-    if (MINOR_WORDS.test(text)) return true;
+    if (MINOR_WORDS.test(text) || MINOR_PERSON.test(text)) return true;
     const a = youngestAge(text);
     return a !== null && a < 18;
   }
   // A character's card: only THEIR OWN age counts. Engine sections ([Status], [Mind]...)
   // and lines about the past or other people (Memories, Thoughts, Shaped by...) are
   // ignored, so "lost her mother when she was 9 years old" never marks an adult as a minor.
-  const STRONG_MINOR = /\b(underage|under-age|minor|loli|lolita|shota|jailbait|not yet (an )?adult|not of age|under (the age of )?(18|eighteen))\b/i;
+  const STRONG_MINOR = /\b(underage|under-age|loli|lolita|shota|jailbait|not yet (an )?adult|not of age|under (the age of )?(18|eighteen))\b/i;
   function cardSelf(entry) {
     const body = (entry || "").split(/\n\s*\[[A-Za-z ]+\]/)[0];          // the description, before any [Section]
     return body.split("\n").filter(l => !/^\s*(memories|memory|thoughts|goal|goals|shaped by|secrets?|history|relationships)\s*:/i.test(l)).join("\n");
@@ -135,9 +153,10 @@ const Ember = (() => {
   function ownAge(entry) {
     const line = /^\s*age\s*[:=]\s*(\d{1,3})\b/mi.exec(entry || "");   // an explicit "Age: 24" line wins
     if (line) return parseInt(line[1], 10);
-    const self = cardSelf(entry);
-    // "Mara, 30, an innkeeper" / "Nico, 26." : the age right after the name
-    const lead = /^\s*[^,\n]{1,60},\s*(?:aged?\s+)?(\d{1,2})\s*[,.;)]/.exec(self);
+    const self = numWords(cardSelf(entry));
+    // "Mara, 30, an innkeeper" / "Nico, 26." / "Aria (25)" : the age right after the name
+    const lead = /^\s*[^,(\n]{1,60},\s*(?:aged?\s+)?(\d{1,2})\s*[,.;)]/.exec(self) ||
+                 /^\s*[^,(\n]{1,60}\(\s*(?:aged?\s+)?(\d{1,2})\s*\)/.exec(self);
     let first = lead ? parseInt(lead[1], 10) : null, at = lead ? lead.index : Infinity;
     for (const re of AGE_PATTERNS) {
       re.lastIndex = 0;
@@ -149,16 +168,17 @@ const Ember = (() => {
   function cardLooksMinor(entry) {
     const self = cardSelf(entry);
     const age = ownAge(entry);
-    if (age !== null && !isNaN(age)) return age < 18 || STRONG_MINOR.test(self);
+    if (age !== null && !isNaN(age)) return age < 18 || STRONG_MINOR.test(self) || MINOR_PERSON.test(self);
     return looksMinor(self);                                               // no age given: any minor wording blocks
   }
 
   // age written by the AI in a tag: true = adult, false = minor, null = unclear
   function ageVerdict(v) {
-    const s = lc(v);
+    const s = numWords(lc(v)).replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen)\b/g, m => String(ONES.indexOf(m)));
+    // a stated number is the age: "25, looks young" is an adult, any number under 18 is not
+    const nums = (s.match(/\b\d{1,3}\b/g) || []).map(Number);
+    if (nums.length) return Math.min.apply(null, nums) >= 18 && !STRONG_MINOR.test(s) && !MINOR_PERSON.test(s);
     if (looksMinor(s)) return false;
-    const n = parseInt(s, 10);
-    if (!isNaN(n)) return n >= 18;
     if (/\b(adult|grown|grown-up|elderly|old|middle-aged|mature|ancient|ageless|immortal)\b/.test(s)) return true;
     return null;
   }
@@ -187,6 +207,13 @@ const Ember = (() => {
     return storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && lc(c.title) === n) ||
            storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && (c.keys || "").split(",").map(lc).includes(n)) ||
            storyCards.find(c => c && CHAR_TYPES.includes(lc(c.type)) && lc(c.title).split(/\s+/)[0] === n && n.length > 2);
+  }
+  // the player's own card plainly gives an adult age (and no minor wording)
+  function playerCardAdult() {
+    const p = playerName(), pc = p ? charCard(p) : null;
+    if (!pc) return false;
+    const a = ownAge(pc.entry);
+    return a !== null && a >= 18 && !cardLooksMinor(pc.entry);
   }
   function playerName() {
     const sc = storyCards.find(c => c && lc(c.title) === "current scene");
@@ -406,7 +433,7 @@ const Ember = (() => {
     const adults = (E().adults = E().adults || []);
     // ages first: they decide who may have a heart
     for (const t of tags.filter(t => t.f === "age")) {
-      if (isYou(t.n)) { if (ageVerdict(t.v) === false) E().playerMinor = true; continue; }
+      if (isYou(t.n)) { if (!playerCardAdult() && ageVerdict(t.v) === false) E().playerMinor = true; continue; }
       const a = ageVerdict(t.v);
       if (a === false) block(t.n);
       else if (a === true && !adults.includes(lc(t.n))) adults.push(lc(t.n));
@@ -482,6 +509,7 @@ const Ember = (() => {
     const p = playerName();
     const pc = p ? charCard(p) : null;
     E().playerMinorCard = !!(pc && cardLooksMinor(pc.entry));
+    if (playerCardAdult()) E().playerMinor = false;                    // their card's adult age wins over any earlier misread
     const st = status(S);
     if (card) writeSwitch(card, S, st.why);
     // Ember's own section on Genesis Beta's "Genesis Commands" card (1.1 or later)
