@@ -3,7 +3,7 @@
 import re
 NAMES = {"character": "CHARACTER", "world": "WORLD", "mind": "MIND", "codex": "CODEX", "forge": "FORGE", "mastery": "MASTERY"}
 src = open("beta/library.js").read()
-ver = re.search(r"GENESIS BETA (\d+\.\d+)", src).group(1)
+ver = re.search(r"GENESIS BETA (\d+(?:\.\d+)+)", src).group(1)
 for key, NAME in NAMES.items():
     s = src
     def rep(old, new):

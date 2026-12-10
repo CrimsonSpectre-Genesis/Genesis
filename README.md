@@ -8,13 +8,13 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 
 | Folder | Script | What it does |
 |---|---|---|
-| `beta/` | **Genesis Beta 1.2** | Genesis Core + Character, World, Mind, Codex, Forge and Mastery engines, each with its own switch (Mastery starts off). |
-| `standalones/character/` | **Character Engine : Genesis 1.2** | Genesis Core + Character Engine only. |
-| `standalones/world/` | **World Engine : Genesis 1.2** | Genesis Core + World Engine only. |
-| `standalones/mind/` | **Mind Engine : Genesis 1.2** | Genesis Core + Mind Engine only. |
-| `standalones/codex/` | **Codex Engine : Genesis 1.2** | Genesis Core + Codex Engine only. |
-| `standalones/forge/` | **Forge Engine : Genesis 1.2** | Genesis Core + Forge Engine only. |
-| `standalones/mastery/` | **Mastery Engine : Genesis 1.2** | Genesis Core + Mastery Engine only. |
+| `beta/` | **Genesis Beta 1.2.1** | Genesis Core + Character, World, Mind, Codex, Forge and Mastery engines, each with its own switch (Mastery starts off). |
+| `standalones/character/` | **Character Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + Character Engine only. |
+| `standalones/world/` | **World Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + World Engine only. |
+| `standalones/mind/` | **Mind Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + Mind Engine only. |
+| `standalones/codex/` | **Codex Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + Codex Engine only. |
+| `standalones/forge/` | **Forge Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + Forge Engine only. |
+| `standalones/mastery/` | **Mastery Engine : Genesis 1.2.1** (1.2 on AI Dungeon) | Genesis Core + Mastery Engine only. |
 | `addons/ember/` | **Ember Engine : Genesis Add-on 1.2.2** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
 | `addons/world-roulette/` | **World Roulette 1.6** | Add-on for random-world stories (made for Between Worlds : The Emporium, #1 in the Between Worlds series): sales quotas (counting quantities and several items per sale) and Disruption raised by damaging sales, the Closing Bell, a jump to one of 50 random world ideas, a "Current World" card the AI fills in after each jump (one hidden turn per world), the bedroom rule (only characters in the player's bedroom travel), and scenario extras (a scenario's own built-in copy can add its own story events). Run it below Genesis (and below Ember, if used). |
 | `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |

@@ -1,5 +1,8 @@
 /* =====================================================================
-   CODEX ENGINE : GENESIS 1.2  (Genesis Core + Codex Engine; built from Genesis Beta 1.2)
+   CODEX ENGINE : GENESIS 1.2.1  (Genesis Core + Codex Engine; built from Genesis Beta 1.2.1)
+   Beta 1.2.1: no more blank replies. A turn the player typed always gets a story
+   reply; automatic updates only run on Continue (an overdue one waits for the next
+   Continue instead of taking a typed turn). /update still runs right away.
    Beta 1.2: fewer hidden turns. A hidden update never follows another hidden update
    (except /update), an update with at least one real change counts as done, and an
    empty one is tried again only once, two story turns later (if that fails too, the
@@ -249,8 +252,15 @@ function sceneIncomplete() {
   return !sc.loc;
 }
 // A tracker update uses one AI turn (it shows nothing in the story), so automatic
-// updates wait for a turn where the player pressed Continue instead of typing.
-// If nobody presses Continue, an update is forced after twice the interval.
+// updates only ever run on a turn where the player pressed Continue. A turn the
+// player typed always gets a story reply (1.2.1: an overdue update used to take
+// a typed turn and leave its reply blank); an overdue update waits for the next
+// Continue, and the Genesis log says so.
+// the newest history entry is the player's own action (Do / Say / Story / See)
+function lastTurnTyped() {
+  const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
+  return !!h && /^(do|say|story|see)$/i.test(h.type || "");
+}
 // the previous turn was a hidden update (Genesis or an add-on such as Ember): its text is only a zero-width space
 function lastTurnHidden() {
   const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
@@ -258,20 +268,26 @@ function lastTurnHidden() {
 }
 function isCheckTurn() {
   const t = currentTurn();
-  const typed = !!T().typedThisTurn;
+  const typed = !!T().typedThisTurn || lastTurnTyped();
   T().typedThisTurn = false;
   if (T().forceCheck) return true;                // /update: right away
   const last = T().lastCheckTurn || 0;
   if (t - last <= 1 || lastTurnHidden()) return false;   // never two hidden turns in a row (ours or an add-on's)
+  if (typed) {                                    // a typed turn always gets a story reply
+    if ((T().pendingCheck || t - last >= TRACK.every * 2) && T().dueNoted !== last) {
+      T().dueNoted = last;
+      genesisLog("cards are due an update; it runs on your next Continue (or type /update)");
+    }
+    return false;
+  }
   if (T().pendingCheck) return true;
-  if (T().retryCheck) return !typed && t >= (T().retryAt || 0);   // empty update: one retry, a little later
+  if (T().retryCheck) return t >= (T().retryAt || 0);   // empty update: one retry, a little later
   // still setting up: check often; characters with blank fields: check at half the interval
   const base = sceneIncomplete() ? TRACK.setupEvery
     : engineOn("character") && needsStartingStatus().length ? Math.max(TRACK.setupEvery, Math.ceil(TRACK.every / 2)) : TRACK.every;
   const every = T().failStreak ? base * 2 : base;   // after an update failed twice: wait twice as long
   const since = t - last;
-  if (since < every) return false;
-  return !typed || since >= every * 2;
+  return since >= every;
 }
 
 // ---- cards ----

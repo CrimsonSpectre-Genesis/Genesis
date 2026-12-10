@@ -1,5 +1,14 @@
 # Changelog
 
+## Genesis Beta 1.2.1, standalones 1.2.1 (10 December 2026)
+
+**No more blank replies.** When an update was overdue, Genesis could take its hidden update on a turn the player typed, so their action got an empty reply until they pressed Continue.
+- A turn the player typed always gets a story reply. Automatic updates only run on Continue; an overdue or pending update waits for the next Continue, and the Genesis Log says once that an update is due. `/update` still runs right away.
+- Typed turns are also recognised from the story history (Do / Say / Story / See), in case another script handles the input.
+- Players who never press Continue no longer get automatic updates; `/update` or a Continue catches the cards up.
+- Standalones rebuilt from Genesis Beta 1.2.1 (`tools/build_standalones.py` now keeps three-part versions).
+- Tests: `beta/tests/test121.js` (also runs against each standalone).
+
 ## Ember Engine 1.2.2 (10 December 2026)
 
 After a player report (a 25-year-old character marked as under 18): fewer false blocks, with the safeguards unchanged.
