@@ -18,7 +18,7 @@ function world() {
   add("Izzy", "character", "Izzy", "Izzy. Age: 26.\n\n[Status]\nLocation: The Villa\nOutfit: shirt\nEquipment: a suitcase\nInjuries: none\nMood: calm\nRelationships: none");
   add("Nico Ferraro", "character", "Nico, Nicoletta, Ferraro, Nico Ferraro, the bodyguard", "Nicoletta \"Nico\" Ferraro, Valentina's bodyguard, a 26-year-old Italian woman.\n\n[Status]\nLocation: The Villa\nOutfit: a black suit\nEquipment: a pistol\nInjuries: none\nMood: watchful\nRelationships: Izzy (cautious)\n\n[Mind]\nGoal: keep Valentina safe\nThoughts: none\nMemories: the Morellis took her in");
   add("Valentina Morelli", "character", "Valentina, Val, Morelli", "The Morelli Heir, a 25-year-old Italian woman.\n\n[Status]\nLocation: the Table\nOutfit: a suit\nEquipment: a ring\nInjuries: none\nMood: cold\nRelationships: Izzy (wary)");
-  add("The Villa", "location", "the Villa, Morelli Turf", "Morelli Turf: a marble villa with a lemon-tree courtyard.");
+  add("The Villa", "location", "the Villa, Morelli Turf, Morelli Villa", "Morelli Turf: a marble villa with a lemon-tree courtyard.");
   add("The Table", "location", "the Table, dining hall, great hall", "The academy's great hall.");
   add("The Docks", "location", "the Docks, Keane Turf, the pub", "Warehouses by the harbour.");
   add("The Archive", "location", "the Archive, library, vault", "The academy's library.");
@@ -135,6 +135,24 @@ x = world();
 update(x, "@@Scene|loc|The Villa, the living room@@");
 ok(field(x, "Current Scene", "Location") === "The Villa", "a room of the Villa keeps the scene at the Villa (as before)");
 ok(!x.storyCards.some(c => c.title === "The Villa, the living room"), "no card for the room; the Villa has one");
-let errs = x.logs.filter(l => /error/i.test(l));
-ok(!errs.length, "no script errors " + errs.join(" | "));
+
+// 7. more from the same story at 880 turns
+x = world();
+const pn2 = x.placeName;
+ok(pn2("The Villa Living Room is dimly lit with flickering candlelight") === "The Villa Living Room", "'... is dimly lit with candlelight' is cut off");
+const rooms = [["Villa Living Room", "location", "Villa Living Room", "The opulent heart of the Morelli Villa."], ["Morelli Villa Dining", "location", "Morelli Villa Dining", "Formal dining area."], ["The Villa Living Room is dimly lit with flickering candlelight", "location", "x", "x."]];
+for (const [t, ty, k, e] of rooms) x.storyCards.push({ title: t, type: ty, keys: k, entry: e });
+x.T().made = rooms.map(r => ({ n: r[0].toLowerCase(), t: "location" }));
+card(x, "Current Scene").entry = "[Scene]\nPlayer: Izzy\nLocation: Morelli Villa Living Room\nParty: Valentina, Nico";
+card(x, "Nico Ferraro").entry = card(x, "Nico Ferraro").entry.replace("Relationships: Izzy (cautious)", "Relationships: Izzy (worshipful), Valentina Morelli (loyal sister), Valentina (devoted service)");
+story(x, "The candles gutter.", "> You pour wine.");
+ok(!x.storyCards.some(c => /Living Room|Dining/.test(c.title)), "room cards of the Villa joined the Villa (" + x.storyCards.filter(c => /Living Room|Dining/.test(c.title)).map(c => c.title).join(", ") + ")");
+ok(field(x, "Current Scene", "Party") === "Valentina Morelli, Nico Ferraro", "party uses the names on the cards (" + field(x, "Current Scene", "Party") + ")");
+ok(field(x, "Nico Ferraro", "Relationships") === "Izzy (worshipful), Valentina Morelli (devoted service)", "'Valentina' and 'Valentina Morelli' listed once (" + field(x, "Nico Ferraro", "Relationships") + ")");
+ok(!x.storyCards.some(c => c.title === "The" || c.title === "Villa"), "no card called 'The' or 'Villa'");
+update(x, "@@Scene|loc|The Library@@");
+ok(!x.storyCards.some(c => c.title === "The"), "'The Library' never makes a card called 'The'");
+
+let errs2 = x.logs.filter(l => /error/i.test(l));
+ok(!errs2.length, "no script errors " + errs2.join(" | "));
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

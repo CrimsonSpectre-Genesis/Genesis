@@ -8,6 +8,8 @@
 - **A person is never a faction, creature or lore entry.** A character's name, nickname or trigger word never gets a Codex card, and neither does a description with an age ("a 40-year-old smuggler"). A person is only ever looked up on a character card, so their goal or mood can't land on a faction card of the same name. Older mistakes made by Genesis join the character's card.
 - **Shorter notes.** Very long memories, thoughts and goals are cut to their first sentence (about 220 characters), so a character card doesn't crowd the AI's memory. Older cards are shortened too, and the Genesis Log says so.
 - **The scene follows you between updates, with no hidden turn.** When you type, or the story says, that you go to a place that already has a card ("You head to the Docks", "you follow her into the Archive"), the scene and your party move there right away. Only the place's name as written on its card counts ("the Table" with a capital T, so "you walk to the table" is ignored); plans, memories, refusals and other people going somewhere don't move you.
+- **Rooms stay part of their place.** "Morelli Villa Living Room", "Villa Dining" and other rooms of a place that has a card no longer get cards of their own (more room words are known: living room, lounge, dining, bathroom, office, terrace, classroom and others). Older room cards made by Genesis are removed; the Location line still says which room. "The Library" or "The Den" on their own are still places.
+- **One name per person.** The party list and Relationships use the name on the person's card, so "Valentina" and "Valentina Morelli" (or "Mei Lin" and "Chen Mei Lin") are listed once.
 - Standalones rebuilt from Genesis Beta 1.2.2.
 - Tests: `beta/tests/test122.js`.
 
@@ -16,7 +18,8 @@
 - **Exes only when the cards say so.** The AI could list someone as the player's ex (or anyone's) by mistake. "Exes" is now only kept when a story card says the two were lovers, or after Ember has seen them dating or as lovers.
 - **No repeated secrets.** Secrets, curiosities and limits that say the same thing in other words ("desires the ward", "attracted to the ward", "desire for Izzy") are kept once. Older Hearts cards are tidied.
 - **Never back to "strangers".** Once a romance has moved on, an AI tag can't set it back to strangers (a player's `/ember` command still can). The update asks the AI to use "strangers" only for people who have barely met.
-- Tests: `addons/ember/tests/test123.js`.
+- **Editing the Hearts card no longer breaks it.** In 1.2.2, editing the card by hand split each romance at its comma ("You (flirting, drawn)" became "You (flirting" and "drawn)"), leaving leftovers like "cooling) ()". Romances are now read whole, broken leftovers from older cards are cleaned up, and each person is listed once under the name on their card ("Nico" and "Nico Ferraro" are one). Stray bars ("lovers|drawn") are tidied.
+- Tests: `addons/ember/tests/test123.js`, `test123b.js`.
 
 ## Genesis Beta 1.2.1, standalones 1.2.1 (10 December 2026)
 

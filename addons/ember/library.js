@@ -4,7 +4,9 @@
    of another when a story card says they were lovers (the AI no longer
    makes the player an ex by mistake); secrets, curiosities and limits that
    say the same thing in other words are kept once; and a romance never
-   slips back to "strangers" once it has moved on.
+   slips back to "strangers" once it has moved on. Editing the Hearts card
+   by hand no longer splits romances at their commas, and cards damaged
+   that way are repaired; each person is listed once.
    1.2.2: fewer false "under 18" blocks. Ages written in words
    ("twenty-five"), in brackets ("Aria (25)") or as "25 years of age" are
    read; "minor" only counts when it means a person ("she is a minor"),
@@ -370,11 +372,19 @@ const Ember = (() => {
       for (const l of lines.slice(1)) { const m = /^([^:]+):\s*(.*)$/.exec(l); if (m) f[lc(m[1])] = m[2].trim(); }
       const h = newHeart(name);
       const old = H()[lc(name)];
-      h.nature = /^unknown$/i.test(f.nature || "") ? "" : (f.nature || "");
-      for (const part of listOf(f.romance)) {
-        const m = /^(.+?)\s*\((.*)\)\s*$/.exec(part);
-        const who = m ? m[1].trim() : part, how = m ? m[2].trim() : "";
-        if (!isBlocked(who)) h.romance[isYou(who) ? "you" : lc(who)] = { who: isYou(who) ? "You" : who, how: how };
+      h.nature = /^unknown$/i.test(f.nature || "") ? "" : cleanHow(f.nature || "");
+      // 1.2.3: romances are split on ";" only ("You (flirting, drawn); Valentina (exes, cooling)"),
+      // so the comma inside the brackets no longer breaks them apart; broken leftovers are dropped
+      for (const part of (f.romance || "").split(/\s*;\s*/)) {
+        const m = /^([^()]+?)\s*\(([^()]*)\)\s*$/.exec(part.trim());
+        if (!m) continue;
+        let who = m[1].trim(); const how = cleanHow(m[2]);
+        if (!who || !how || !stageOf(how) && !/^(curious|drawn|smitten|in love|cooling)/i.test(how)) continue;
+        const cc = !isYou(who) && charCard(who); if (cc) who = cc.title;
+        if (isBlocked(who)) continue;
+        const key = isYou(who) ? "you" : lc(who);
+        if (h.romance[key] && /\(|\)/.test(how)) continue;
+        h.romance[key] = { who: isYou(who) ? "You" : who, how: how };
       }
       h.spark = normSpark(f.spark) || "cool";
       h.sparkTurn = old && old.spark === h.spark ? old.sparkTurn : turn();
@@ -396,6 +406,20 @@ const Ember = (() => {
       const r = h.romance || {};
       for (const rk of Object.keys(r)) if (rk !== "you" && isYou(r[rk].who)) { r.you = { who: "You", how: r[rk].how }; delete r[rk]; }
       h.secrets = dedupe(h.secrets); h.curious = dedupe(h.curious); h.limits = dedupe(h.limits);   // 1.2.3
+      // 1.2.3: repair romances broken by 1.2.2's card reader ("cooling) ()", "You (strangers ("), one entry per person
+      const fixed = {};
+      for (const rk of Object.keys(r)) {
+        const e = r[rk];
+        let who = (e.who || "").trim(); const how = cleanHow(e.how);
+        if (!who || /[()]/.test(who) || /[()]/.test(e.how || "") && !stageOf(how)) continue;
+        if (!stageOf(how) && !/^(curious|drawn|smitten|in love|cooling)/i.test(how)) continue;
+        const cc = !isYou(who) && charCard(who); if (cc) who = cc.title;
+        const key = isYou(who) ? "you" : lc(who);
+        if (fixed[key] && /[()]/.test(e.how || "")) continue;
+        fixed[key] = { who: isYou(who) ? "You" : who, how: how };
+      }
+      h.romance = fixed;
+      h.nature = cleanHow(h.nature);
     }
   }
   function syncHeartsCard() {
@@ -459,6 +483,8 @@ const Ember = (() => {
     return cards.some((c, i) => near(c.entry || "", i === 0 ? otherNames : selfNames));
   }
   const STAGES = ["strangers", "flirting", "dating", "lovers", "exes"];
+  // "lovers|drawn" -> "lovers, drawn"; stray brackets and bars removed
+  const cleanHow = v => (v || "").replace(/\s*\|\s*/g, ", ").replace(/[()]/g, "").replace(/\s*,\s*,+/g, ",").replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s+/g, " ").trim();
   const stageOf = how => STAGES.find(st => lc(how).startsWith(st)) || "";
   const dropFrom = (list, v) => { const d = listOf(v).map(lc); return list.filter(x => !d.includes(lc(x))); };
 
@@ -498,11 +524,12 @@ const Ember = (() => {
         h = H()[lc(t.n)] = newHeart(card ? card.title : t.n);
       }
       n++;
-      if (t.f === "nature") h.nature = t.v;
+      if (t.f === "nature") h.nature = cleanHow(t.v);
       else if (t.f === "spark") { const s = normSpark(t.v); if (s) { h.spark = s; h.sparkTurn = turn(); if (s === "burning") h.wasBurning = true; } }
       else if (t.f === "romance") {
         const m = /^(.+?)\s*[:\-\u2013]\s*(.+)$/.exec(t.v);
-        const who = m ? m[1].trim() : t.v, how = m ? m[2].trim() : "";
+        let who = m ? m[1].trim() : t.v; const how = cleanHow(m ? m[2] : "");
+        { const cc = !isYou(who) && charCard(who); if (cc) who = cc.title; }     // 1.2.3: "Valentina" -> "Valentina Morelli"
         if (isBlocked(who) || (charCard(who) && cardLooksMinor(charCard(who).entry))) { block(who); continue; }
         if (/^(none|nobody|no one)$/i.test(who)) continue;
         const key = isYou(who) ? "you" : lc(who);

@@ -6,7 +6,10 @@
    a person is never filed as a faction, creature or lore entry; very long
    memories, thoughts and goals are shortened; and the scene follows you to a
    known place when you (or the story) say you go there, even between updates,
-   with no hidden turn. Genesis Core also repairs these in older stories.
+   with no hidden turn. A room of a place ("Morelli Villa Living Room") stays in the
+   Location line without a card of its own, and a person is listed once in the party
+   and in relationships under the name on their card ("Valentina", "Valentina
+   Morelli"). Genesis Core also repairs these in older stories.
    Beta 1.2.1: no more blank replies. A turn the player typed always gets a story
    reply; automatic updates only run on Continue (an overdue one waits for the next
    Continue instead of taking a typed turn). /update still runs right away.
@@ -222,6 +225,9 @@ function placeName(v) {
     if (m[1].startsWith(".") && (ABBREV_END.test(head) || head.length < 3)) continue;
     if (head.length >= 3) { p = head; break; }
   }
+  // "The Villa Living Room is dimly lit with candlelight" -> "The Villa Living Room"
+  const verb = p.match(/^(.{3,60}?)\s+(?:is|are|was|were|has|have|lies|lie|stands|stand|sits|sit|looks|seems|feels|smells|glows|hums)\s+\S/);
+  if (verb && /^(the\s+)?[A-Z0-9]/.test(verb[1])) p = verb[1];
   p = p.replace(/[.!?]+$/, "").trim();
   if (p.length > 60 && p.includes(",")) p = p.split(",").slice(0, 2).join(",").trim();
   if (p.length > 80) p = p.slice(0, 80).replace(/\s+\S*$/, "").trim();
@@ -642,7 +648,8 @@ function splitOutfit(value) {
 
 // stored as:  Kai (wary friend), Jon (hostile)
 function updateMap(current, op, value, player) {
-  const who2 = w => (player && isYou(w) ? player : w.trim());   // "You" -> the player's name
+  // "You" -> the player's name; "Valentina" -> "Valentina Morelli" (the name on their card), so one person is listed once
+  const who2 = w => { const x = player && isYou(w) ? player : w.trim(); const c = x && findCard(x, TRACK.characterType); return c ? c.title : x; };
   const map = [];
   splitList(current).forEach(p => {
     const m = p.match(/^(.*?)\s*\((.*)\)$/);
@@ -651,6 +658,7 @@ function updateMap(current, op, value, player) {
     if (i >= 0) map[i][1] = m[2].trim(); else map.push([w, m[2].trim()]);
   });
   const idx = who => map.findIndex(e => lc(e[0]) === lc(who));
+  if (!value) return map.map(e => e[0] + " (" + e[1] + ")").join(", ");   // tidy only
   if (op === "-") {
     splitList(value).forEach(w => { const i = idx(who2(w)); if (i >= 0) map.splice(i, 1); });
   } else {
@@ -760,11 +768,12 @@ function sameItemInside(a, b) {
   return s.split(/\s+/).length >= 2 && (" " + l + " ").includes(" " + s + " ");
 }
 // "The Sunspire courtyard" is part of The Sunspire: no card of its own
-const SUBPLACE = /\s+(courtyard|courtyards|hall|great hall|gate|gates|gatehouse|throne room|tower|towers|garden|gardens|kitchen|kitchens|cellar|cellars|dungeon|dungeons|chapel|library|stables?|yard|square|entrance|balcony|bedroom|chamber|chambers|corridor|hallway|roof|rooftop|walls|ramparts|crypt|vault|parlou?r|dining room|study|attic|basement|grounds|steps|lobby|foyer|wing)$/i;
+const SUBPLACE = /\s+(courtyard|courtyards|hall|great hall|gate|gates|gatehouse|throne room|tower|towers|garden|gardens|kitchen|kitchens|cellar|cellars|dungeon|dungeons|chapel|library|stables?|yard|square|entrance|balcony|bedroom|chamber|chambers|corridor|hallway|roof|rooftop|walls|ramparts|crypt|vault|parlou?r|dining room|study|attic|basement|grounds|steps|lobby|foyer|wing|living room|sitting room|drawing room|lounge|dining|dining hall|bathroom|bath|washroom|den|bedchamber|bedrooms|guest room|office|terrace|patio|pool|poolside|veranda|porch|hall|wine cellar|kitchens?|classroom|classrooms|training room|gym)$/i;
 // "Thornwick Castle courtyard" -> "Thornwick Castle" ("" when it is not part of a bigger place)
 function subPlaceBase(place) {
   const p = (place || "").trim();
   const base = p.includes(",") ? p.split(",")[0].trim() : p.replace(SUBPLACE, "").trim();
+  if (/^(the|a|an|old|new|great|grand|main|east|west|north|south|upper|lower)$/i.test(base)) return "";   // "The Library", "The Den" are places of their own
   return base && lc(base) !== lc(p) ? base : "";
 }
 function parentPlaceCard(place) {
@@ -1507,6 +1516,13 @@ function tidyCards() {
     if (real) { fixScene(real.title); remove(c); log("Genesis Engine: merged \"" + c.title + "\" into \"" + real.title + "\""); }
     else { forget(c); const old = c.title; c.title = nm; c.keys = nm; if (hasPlaceholderBody(c)) c.entry = nm + "."; made.push({ n: lc(nm), t: c.type }); fixScene(nm); log("Genesis Engine: renamed \"" + old + "\" to \"" + nm + "\""); }
   }
+  // 1.2.2: a room of a place that has its own card ("Morelli Villa Living Room") needs no card of its own
+  for (const c of storyCards.slice()) {
+    if (!place(c) || !mine(c) || !storyCards.includes(c)) continue;
+    const base = subPlaceBase(c.title);
+    const parent = base && findCard(base, TRACK.placeType);
+    if (parent && parent !== c) { remove(c); log("Genesis Engine: \"" + c.title + "\" is part of " + parent.title + "; no card of its own"); }
+  }
   // 1.2.2: a person filed as a faction, creature or lore entry joins their character card
   for (const c of storyCards.slice()) {
     if (!isCodexCard(c) || !mine(c) || !storyCards.includes(c)) continue;
@@ -1817,6 +1833,10 @@ function autoManager() {
         const tidy = updateList(s[f.key], "", s[f.key]);
         if (tidy !== s[f.key]) { s[f.key] = tidy; changed = true; }
       }
+      if (s.rel) {                                   // 1.2.2: "Valentina (..)" and "Valentina Morelli (..)" are one person
+        const r2 = updateMap(s.rel, "", "", sc.player);
+        if (r2 && r2 !== s.rel && r2.split(",").length < s.rel.split(",").length) { s.rel = r2; changed = true; }
+      }
       if (changed) { writeStatus(c, s); genesisLog("removed repeated items on " + c.title); }
     }
     if (engineOn("mind")) {
@@ -1838,11 +1858,13 @@ function autoManager() {
   // 4) party list: only real, tracked people, once each, never the player
   if (engineOn("character") && scene && sc.party.length) {
     const party = [];
-    sc.party.forEach(p => {
+    sc.party.forEach(p0 => {
+      const pc = findCard(p0, TRACK.characterType);
+      const p = pc ? pc.title : p0;                    // 1.2.2: "Mei Lin" -> "Chen Mei Lin"
       if (!isRealName(p) || isUntracked(p) || lc(p) === pl || party.some(q => lc(q) === lc(p))) return;
       party.push(p);
     });
-    if (party.length !== sc.party.length) {
+    if (party.join("|") !== sc.party.join("|")) {
       genesisLog("cleaned the party list");
       sc.party = party; writeScene(scene, sc);
     }
