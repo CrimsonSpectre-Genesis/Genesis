@@ -62,4 +62,11 @@ x.Ember.Context("story"); x.Ember.Output("Nico watches.");
 const e2 = x.storyCards.find(c => c.title === "Ember Hearts").entry;
 ok(/Spark: burning/.test(e2) && !/\(\)/.test(e2), "a player's edit is kept and nothing breaks");
 ok(e2.split("Romance: ").length === e.split("Romance: ").length && /You \(lovers, drawn\); Valentina Morelli \(lovers, drawn\)/.test(e2), "romances survive a second read");
+// Ember starting fresh (no saved state) on a story that already has a Hearts card keeps it
+const y = world();
+y.storyCards.push({ title: "Ember Hearts", type: "settings", keys: "⚙ember-hearts⚙", entry: DAMAGED });
+y.Ember.Context("story"); y.Ember.Output("Valentina smiles."); y.Ember.Context("story");
+const ey = y.storyCards.find(c => c.title === "Ember Hearts").entry;
+ok(/Chen Mei Lin\nNature/.test(ey) && /Nico Ferraro\nNature/.test(ey) && /Valentina Morelli\nNature/.test(ey), "a fresh Ember keeps all three hearts from the card");
+ok(/You \(flirting, drawn\); Valentina Morelli \(exes, cooling\)/.test(ey), "and repairs them");
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

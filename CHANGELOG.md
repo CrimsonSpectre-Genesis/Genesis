@@ -19,6 +19,7 @@
 - **No repeated secrets.** Secrets, curiosities and limits that say the same thing in other words ("desires the ward", "attracted to the ward", "desire for Izzy") are kept once. Older Hearts cards are tidied.
 - **Never back to "strangers".** Once a romance has moved on, an AI tag can't set it back to strangers (a player's `/ember` command still can). The update asks the AI to use "strangers" only for people who have barely met.
 - **Editing the Hearts card no longer breaks it.** In 1.2.2, editing the card by hand split each romance at its comma ("You (flirting, drawn)" became "You (flirting" and "drawn)"), leaving leftovers like "cooling) ()". Romances are now read whole, broken leftovers from older cards are cleaned up, and each person is listed once under the name on their card ("Nico" and "Nico Ferraro" are one). Stray bars ("lovers|drawn") are tidied.
+- **An existing Hearts card is kept when Ember starts fresh** (a scenario that ships a Hearts card, or Ember removed and added again): Ember reads the card first instead of writing a new one over it.
 - Tests: `addons/ember/tests/test123.js`, `test123b.js`.
 
 ## Genesis Beta 1.2.1, standalones 1.2.1 (10 December 2026)

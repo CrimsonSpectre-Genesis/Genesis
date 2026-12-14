@@ -6,7 +6,8 @@
    say the same thing in other words are kept once; and a romance never
    slips back to "strangers" once it has moved on. Editing the Hearts card
    by hand no longer splits romances at their commas, and cards damaged
-   that way are repaired; each person is listed once.
+   that way are repaired; each person is listed once. Ember starting fresh
+   on a story that already has a Hearts card reads it instead of replacing it.
    1.2.2: fewer false "under 18" blocks. Ages written in words
    ("twenty-five"), in brackets ("Aria (25)") or as "25 years of age" are
    read; "minor" only counts when it means a person ("she is a minor"),
@@ -426,6 +427,9 @@ const Ember = (() => {
     const card = makeCard(HEARTS, heartsEntry());
     if (!card) return;
     if (E().heartsText && card.entry !== E().heartsText) E().hearts = readHeartsCard(card.entry);   // the player edited it
+    // 1.2.3: Ember starting fresh on a story that already has a Hearts card (a scenario that ships one,
+    // or Ember added again) reads it first instead of writing over it
+    else if (!E().heartsText && !Object.keys(H()).length && /\n\s*\n[^\n(][^\n]*\n\s*Nature:/i.test(card.entry || "")) E().hearts = readHeartsCard(card.entry);
     tidyHearts();
     const e = heartsEntry();
     if (card.entry !== e) card.entry = e;
