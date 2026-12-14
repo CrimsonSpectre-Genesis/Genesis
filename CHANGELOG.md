@@ -1,5 +1,23 @@
 # Changelog
 
+## Genesis Beta 1.2.2, standalones 1.2.2 (14 December 2026)
+
+**Tidier cards on long stories.** Found in a 268-turn playthrough where the player mostly typed.
+- **A Location is only the place's name.** When the AI wrote a whole description as the location ("The Villa. A luxurious mansion on a private island…"), it was copied into every character's card and the scene, and a junk place card was made from it. Now only the name is kept ("The Villa"), matched to the place's own card. Older stories are repaired by Genesis Core.
+- **Nickname cards join the main card.** A name like 'Nicoletta "Nico" Ferraro' now finds Nico's card (by the nickname, or the name without it) instead of making a second card. Older twins made by Genesis are merged, and the long name still triggers the card.
+- **A person is never a faction, creature or lore entry.** A character's name, nickname or trigger word never gets a Codex card, and neither does a description with an age ("a 40-year-old smuggler"). A person is only ever looked up on a character card, so their goal or mood can't land on a faction card of the same name. Older mistakes made by Genesis join the character's card.
+- **Shorter notes.** Very long memories, thoughts and goals are cut to their first sentence (about 220 characters), so a character card doesn't crowd the AI's memory. Older cards are shortened too, and the Genesis Log says so.
+- **The scene follows you between updates, with no hidden turn.** When you type, or the story says, that you go to a place that already has a card ("You head to the Docks", "you follow her into the Archive"), the scene and your party move there right away. Only the place's name as written on its card counts ("the Table" with a capital T, so "you walk to the table" is ignored); plans, memories, refusals and other people going somewhere don't move you.
+- Standalones rebuilt from Genesis Beta 1.2.2.
+- Tests: `beta/tests/test122.js`.
+
+## Ember Engine 1.2.3 (14 December 2026)
+
+- **Exes only when the cards say so.** The AI could list someone as the player's ex (or anyone's) by mistake. "Exes" is now only kept when a story card says the two were lovers, or after Ember has seen them dating or as lovers.
+- **No repeated secrets.** Secrets, curiosities and limits that say the same thing in other words ("desires the ward", "attracted to the ward", "desire for Izzy") are kept once. Older Hearts cards are tidied.
+- **Never back to "strangers".** Once a romance has moved on, an AI tag can't set it back to strangers (a player's `/ember` command still can). The update asks the AI to use "strangers" only for people who have barely met.
+- Tests: `addons/ember/tests/test123.js`.
+
 ## Genesis Beta 1.2.1, standalones 1.2.1 (10 December 2026)
 
 **No more blank replies.** When an update was overdue, Genesis could take its hidden update on a turn the player typed, so their action got an empty reply until they pressed Continue.

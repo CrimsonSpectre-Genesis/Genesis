@@ -1,5 +1,10 @@
 /* ==================================================================
-   EMBER ENGINE 1.2.2  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.2.3  -  a Genesis support script (add-on)
+   1.2.3: steadier hearts on long stories. Someone is only listed as an ex
+   of another when a story card says they were lovers (the AI no longer
+   makes the player an ex by mistake); secrets, curiosities and limits that
+   say the same thing in other words are kept once; and a romance never
+   slips back to "strangers" once it has moved on.
    1.2.2: fewer false "under 18" blocks. Ages written in words
    ("twenty-five"), in brackets ("Aria (25)") or as "25 years of age" are
    read; "minor" only counts when it means a person ("she is a minor"),
@@ -390,6 +395,7 @@ const Ember = (() => {
       if (isYou(h.name)) { delete H()[k]; continue; }
       const r = h.romance || {};
       for (const rk of Object.keys(r)) if (rk !== "you" && isYou(r[rk].who)) { r.you = { who: "You", how: r[rk].how }; delete r[rk]; }
+      h.secrets = dedupe(h.secrets); h.curious = dedupe(h.curious); h.limits = dedupe(h.limits);   // 1.2.3
     }
   }
   function syncHeartsCard() {
@@ -414,7 +420,46 @@ const Ember = (() => {
     "secret+": "secret+", secret: "secret+", "secret-": "secret-",
     experience: "experience", exp: "experience", experienced: "experience"
   };
-  const addTo = (list, v) => { for (const x of listOf(v)) if (!list.some(y => lc(y) === lc(x))) list.push(x); };
+  // 1.2.3: "desires the ward", "attracted to the ward" and "desire for Izzy" say the same thing
+  const SAME_WORD = [[/^(desir|want|crav|long|lust|attract|hung|yearn)/, "want"], [/^(love|adore)/, "love"], [/^(hat|loath|despis)/, "hate"],
+    [/^(ward|player|you|your|yourself)$/, "you"], [/^(break|dominat|control|own|possess|conquer)/, "own"], [/^(rival|enem)/, "rival"]];
+  const STOP = /^(the|a|an|to|for|of|and|or|with|her|his|their|them|she|he|they|is|be|being|by|on|in|at|from|that|this|secretly|secret|really|very|wants?|desires?)$/;
+  function ideaWords(t) {
+    const me = playerAliases();
+    const out = new Set();
+    for (let w of lc(t).replace(/[^a-z' ]+/g, " ").split(/\s+/)) {
+      w = w.replace(/'s$/, "");
+      if (!w) continue;
+      if (me.includes(w)) { out.add("you"); continue; }
+      const g = SAME_WORD.find(([re]) => re.test(w));
+      if (g) { out.add(g[1]); continue; }
+      if (STOP.test(w) || w.length < 3) continue;
+      out.add(w.replace(/(ing|ed|es|s)$/, ""));
+    }
+    return out;
+  }
+  function sameIdea(a, b) {
+    if (lc(a) === lc(b)) return true;
+    const A = ideaWords(a), B = ideaWords(b);
+    if (!A.size || !B.size) return false;
+    let both = 0; A.forEach(w => { if (B.has(w)) both++; });
+    return both / Math.min(A.size, B.size) >= 0.99 || (Math.min(A.size, B.size) >= 3 && both / Math.min(A.size, B.size) >= 0.67);
+  }
+  const addTo = (list, v) => { for (const x of listOf(v)) if (!list.some(y => sameIdea(y, x))) list.push(x); };
+  const dedupe = list => { const out = []; for (const x of list || []) if (!out.some(y => sameIdea(y, x))) out.push(x); return out; };
+  // 1.2.3: were these two ever lovers, by their own story cards? (the player's card counts for "You")
+  function exesOnCards(name, other) {
+    const cards = [charCard(name), isYou(other) ? charCard(playerName()) : charCard(other)].filter(Boolean);
+    const otherNames = isYou(other) ? ["you", "the player", ...playerAliases()] : [other, ...(charCard(other) ? [charCard(other).title, ...(charCard(other).keys || "").split(",")] : [])];
+    const selfNames = [name, ...(charCard(name) ? [charCard(name).title, ...(charCard(name).keys || "").split(",")] : [])];
+    // the lover wording must be in the same clause as the name ("Valentina Morelli (former lover), Izzy (a pawn)")
+    const LOVER = /\b(former lover|ex[- ]lover|ex[- ]girlfriend|ex[- ]boyfriend|ex[- ]wife|ex[- ]husband|exes|her ex|his ex|their ex|used to date|broke up|secret lover|lovers until|was .{0,20}lover|were lovers)\b/;
+    const near = (text, names) => (text || "").split(/[;\n]|,\s+(?=[A-Z])/).some(clause =>
+      LOVER.test(lc(clause)) && names.map(lc).filter(n => n.length > 2).some(n => new RegExp("(^|[^a-z])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z])").test(lc(clause))));
+    return cards.some((c, i) => near(c.entry || "", i === 0 ? otherNames : selfNames));
+  }
+  const STAGES = ["strangers", "flirting", "dating", "lovers", "exes"];
+  const stageOf = how => STAGES.find(st => lc(how).startsWith(st)) || "";
   const dropFrom = (list, v) => { const d = listOf(v).map(lc); return list.filter(x => !d.includes(lc(x))); };
 
   function applyTags(text, typed) {
@@ -462,7 +507,14 @@ const Ember = (() => {
         if (/^(none|nobody|no one)$/i.test(who)) continue;
         const key = isYou(who) ? "you" : lc(who);
         if (/^(none|over|ended)$/i.test(how)) delete h.romance[key];
-        else h.romance[key] = { who: isYou(who) ? "You" : who, how: how };
+        else {
+          const was = h.romance[key] ? stageOf(h.romance[key].how) : "";
+          const now = stageOf(how);
+          // 1.2.3: "exes" only when a story card says they were lovers; never back to "strangers"
+          if (!typed && now === "exes" && was !== "lovers" && was !== "dating" && !exesOnCards(h.name, who)) { log("Ember: ignored " + h.name + " and " + who + " as exes (no card says they were lovers)"); continue; }
+          if (!typed && now === "strangers" && was && was !== "strangers") { log("Ember: " + h.name + " and " + who + " stay " + was); continue; }
+          h.romance[key] = { who: isYou(who) ? "You" : who, how: how };
+        }
       }
       else if (t.f === "curious+") addTo(h.curious, t.v);
       else if (t.f === "curious-") h.curious = dropFrom(h.curious, t.v);
@@ -582,7 +634,7 @@ const Ember = (() => {
           "for each adult character (18 or older) who is in a romance or flirtation, or who clearly desires someone. Fields: " +
           "NAME|age|NUMBER or adult, " +
           "NAME|nature|ONE OR TWO WORDS (for example shy, romantic, loyal, flirtatious, bold, free-spirited, scandalous, insatiable), " +
-          "NAME|romance|OTHER NAME: STAGE, FEELING (stage: strangers, flirting, dating, lovers, exes; feeling: curious, drawn, smitten, in love, cooling), " +
+          "NAME|romance|OTHER NAME: STAGE, FEELING (stage: strangers, flirting, dating, lovers, exes; feeling: curious, drawn, smitten, in love, cooling; strangers only if they have barely met; exes only for two people who really were lovers before), " +
           "NAME|spark|cool, warm, heated or burning (how heated things are right now), " +
           "NAME|curious+|SOMETHING THEY SAID THEY WANT TO TRY, NAME|limit+|SOMETHING THEY REFUSED, NAME|secret+|A HIDDEN AFFAIR, RIVAL LOVER OR DESIRE, " +
           "NAME|experience|first time, some or experienced (ONLY if the story itself has plainly said or shown how experienced they are; never guess). " +

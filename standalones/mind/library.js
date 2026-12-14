@@ -1,5 +1,12 @@
 /* =====================================================================
-   MIND ENGINE : GENESIS 1.2.1  (Genesis Core + Mind Engine; built from Genesis Beta 1.2.1)
+   MIND ENGINE : GENESIS 1.2.2  (Genesis Core + Mind Engine; built from Genesis Beta 1.2.2)
+   Beta 1.2.2: tidier cards on long stories. A Location is only the place's name
+   ("The Villa", never a paragraph about it) and matches the place's own card;
+   a nickname card ('Nicoletta "Nico" Ferraro') joins the character's main card;
+   a person is never filed as a faction, creature or lore entry; very long
+   memories, thoughts and goals are shortened; and the scene follows you to a
+   known place when you (or the story) say you go there, even between updates,
+   with no hidden turn. Genesis Core also repairs these in older stories.
    Beta 1.2.1: no more blank replies. A turn the player typed always gets a story
    reply; automatic updates only run on Continue (an overdue one waits for the next
    Continue instead of taking a typed turn). /update still runs right away.
@@ -203,6 +210,43 @@ const EMPTY_WORDS = /^(none|nothing|empty|n\/a|na|-|no items?|no equipment|unkno
 const splitList = s => (s || "").split(/\s*,\s*/).map(x => x.trim()).filter(x => x && !EMPTY_WORDS.test(x));
 // one key for names that differ only in "the", case, hyphens or punctuation
 //   "The Rusty Blade" = "Rusty Blade",  "Purple-Scaled Creature" = "Purple Scaled Creature"
+// 1.2.2: a Location is a place's name, not a paragraph about it:
+// "The Villa. A luxurious mansion on a private island..." -> "The Villa"
+const ABBREV_END = /\b(st|mt|ft|dr|mr|mrs|ms|no|jr|sr)$/i;
+function placeName(v) {
+  let p = (v || "").trim().replace(/^["\u201C']+|["\u201D']+$/g, "").trim();
+  const re = /(\.\s+(?=[A-Z])|\s+[\u2013\u2014-]\s+|:\s+|;\s+)/g;
+  let m;
+  while ((m = re.exec(p))) {
+    const head = p.slice(0, m.index).trim();
+    if (m[1].startsWith(".") && (ABBREV_END.test(head) || head.length < 3)) continue;
+    if (head.length >= 3) { p = head; break; }
+  }
+  p = p.replace(/[.!?]+$/, "").trim();
+  if (p.length > 60 && p.includes(",")) p = p.split(",").slice(0, 2).join(",").trim();
+  if (p.length > 80) p = p.slice(0, 80).replace(/\s+\S*$/, "").trim();
+  return p;
+}
+// a long memory, thought or goal is cut to its first sentence (or about 220 characters)
+function shortNote(v, max) {
+  max = max || 220;
+  let t = (v || "").trim();
+  if (t.length <= max) return t;
+  const first = t.match(/^.{20,}?[.!?](?=\s|$)/);
+  if (first && first[0].length <= max) return first[0].replace(/[.!?]+$/, "").trim();
+  return t.slice(0, max).replace(/\s+\S*$/, "").replace(/[,;:]$/, "").trim() + "...";
+}
+// 'Nicoletta "Nico" Ferraro' is also "Nico" and "Nicoletta Ferraro"
+function nameVariants(name) {
+  const n = (name || "").trim();
+  const out = [];
+  const q = n.match(/["\u201C\u201D]([^"\u201C\u201D]{2,30})["\u201C\u201D]/);
+  if (q) {
+    out.push(q[1].trim());
+    out.push(n.replace(q[0], " ").replace(/\s+/g, " ").trim());
+  }
+  return out.filter(x => x && lc(x) !== lc(n));
+}
 const normKey = s => lc(s).replace(/[\u2019`]/g, "'").replace(/^(the|a|an)\s+/, "").replace(/[^a-z0-9']+/g, " ").trim();
 // an item without its condition words: "Worn Dagger" = "chipped dagger" = "dagger"
 const CONDITION_WORDS = /^(worn|chipped|cracked|broken|rusty|rusted|old|new|sharp|dull|battered|damaged|repaired|polished|dented|bloodied|bloody|stained|torn|tattered|scratched|nicked|bent|well maintained|well-maintained|trusty|shiny|small|simple|plain|spare|his|her|their|its|my|your|a|an|the|some)\s+/i;
@@ -304,7 +348,9 @@ const isTrackerCard = c => isCharCard(c) || isCodexCard(c) || isForgeCard(c) || 
 function findCard(name, type) {
   const n = lc(name);
   if (!n) return null;
-  const exact = storyCards.find(c => isTrackerCard(c) && lc(c.title) === n);
+  const wantChar = TRACK.characterTypes.includes(lc(type));
+  // a person is only ever found on a character card (1.2.2: never on a faction or lore card of the same name)
+  const exact = storyCards.find(c => isTrackerCard(c) && lc(c.title) === n && (!wantChar || isCharCard(c)));
   if (exact) return exact;
   // same name written a little differently ("The Rusty Blade" / "Rusty Blade"): same card
   const k = normKey(name);
@@ -317,8 +363,15 @@ function findCard(name, type) {
   if (!TRACK.characterTypes.includes(lc(type))) return null;
   // Character lookups are forgiving, so player-made cards are matched even if
   // the AI uses a nickname/first name: trigger keys, then first name.
-  return storyCards.find(c => isCharCard(c) && splitList(c.keys).some(k => lc(k) === n))
+  const byName = x => storyCards.find(c => isCharCard(c) && lc(c.title) === lc(x))
+      || storyCards.find(c => isCharCard(c) && splitList(c.keys).some(k => lc(k) === lc(x)))
+      || storyCards.find(c => isCharCard(c) && firstWord(c.title) === firstWord(x));
+  const hit = storyCards.find(c => isCharCard(c) && splitList(c.keys).some(k => lc(k) === n))
       || storyCards.find(c => isCharCard(c) && firstWord(c.title) === firstWord(n));
+  if (hit) return hit;
+  // 'Nicoletta "Nico" Ferraro': try "Nico" and "Nicoletta Ferraro"
+  for (const v of nameVariants(name)) { const c = byName(v); if (c) return c; }
+  return null;
 }
 
 function getOrCreateCard(name, type, entry) {
@@ -837,6 +890,46 @@ function moveScene(card, sc, place) {
   writeScene(card, sc);
 }
 
+// 1.2.2: between updates, the scene follows you to a place that already has a card
+// when you (or the story) clearly say you go there: "You head to the Docks",
+// "you follow her into the Archive". No hidden turn is used. Only names written as on
+// the card count ("the Table" with a capital T), so "you walk to the table" is ignored.
+const MOVE_VERB = "(?:go|goes|going|went|head|heads|headed|heading|walk|walks|walked|walking|run|runs|ran|running|return|returns|returned|returning|enter|enters|entered|entering|arrive|arrives|arrived|arriving|step|steps|stepped|stepping|make your way|made your way|make my way|made my way|drive|drives|drove|ride|rides|rode|sail|sails|sailed|fly|flies|flew|hurry|hurries|hurried|rush|rushes|rushed|climb|climbs|climbed|descend|descends|descended|follow|follows|followed|following|reach|reaches|reached|slip|slips|slipped|stride|strides|strode)";
+const MOVE_NOT = /\b(not|never|don't|doesn't|didn't|won't|can't|cannot|couldn't|refuse|refuses|instead of|remember|remembers|recall|recalls|used to|once|earlier|yesterday|last night|that night|imagine|imagines|dream|dreams|planning|plan to|plans to|will|would|could|should|might|want to|wants to)\b/i;
+function followMove(text) {
+  if (!engineOn("character") || !text) return false;
+  const scene = findCard(TRACK.sceneTitle);
+  if (!scene) return false;
+  const sc = readScene(scene);
+  const names = [];
+  for (const c of storyCards) {
+    if (lc(c.type) !== lc(TRACK.placeType) || isUntracked(c.title)) continue;
+    for (const k of [c.title, ...splitList(c.keys)]) {
+      const core = k.trim().replace(/^the\s+/i, "");
+      if (core.length >= 4 && /[A-Z]/.test(core[0])) names.push({ re: new RegExp("(?:^|[^A-Za-z])(?:[Tt]he\\s+)?" + escRe(core) + "(?![A-Za-z])"), len: core.length, card: c });
+    }
+  }
+  if (!names.length) return false;
+  names.sort((a, b) => b.len - a.len);
+  const verb = new RegExp("\\byou\\b[^.!?\\n]{0,30}?\\b" + MOVE_VERB + "\\b", "i");
+  const sentences = text.replace(/^\s*>\s*/, "").split(/(?<=[.!?])\s+|\n+/);
+  let target = null;
+  for (const s0 of sentences) {
+    const m = s0.match(verb);
+    if (!m || MOVE_NOT.test(s0)) continue;
+    const after = s0.slice(m.index + m[0].length, m.index + m[0].length + 80);
+    if (!/^\s*(?:\S+\s+){0,4}?(?:to|into|toward|towards|inside|onto|through|back to|at|in)\b/i.test(after) && !/(enter|arriv|reach|return)/i.test(m[0])) continue;
+    const hit = names.find(n => n.re.test(after));
+    if (hit) target = hit.card;
+  }
+  if (!target) return false;
+  if (sc.loc && (samePlace(target.title, sc.loc) || normKey(subPlaceBase(sc.loc)) === normKey(target.title) || normKey(sc.loc) === normKey(target.title))) return false;
+  if (sc.loc && findCard(sc.loc, TRACK.placeType) === target) return false;
+  moveScene(scene, sc, target.title);
+  log("Genesis Engine: the scene moved to " + target.title);
+  return true;
+}
+
 function sceneSummary() {
   const sc = readScene(findCard(TRACK.sceneTitle));     // reading the scene never creates its card
   return "Current scene: " + (sc.loc || "unknown") +
@@ -993,6 +1086,7 @@ function updateMind(name, key, value) {
   if (!card || (sc.player && lc(card.title) === lc(sc.player))) return;
   const sp = splitCard(card.entry);
   const m = readFields(sp.blocks["[Mind]"], MIND);
+  value = shortNote(value);
   if (key === "goal") m.Goal = value;
   else if (key === "thought") m.Thoughts = value;
   else if (key === "memory") {
@@ -1044,6 +1138,8 @@ function updateCodex(rawName, key, value) {
   if (!card) {
     // never duplicate a person or place, and only a few new entries per update
     if (storyCards.some(c => (isCharCard(c) || isForgeCard(c) || lc(c.type) === lc(TRACK.placeType)) && lc(c.title) === lc(name))) return;
+    // 1.2.2: a person (a character's name, nickname or trigger word) is never a faction, creature or lore entry
+    if (findCard(name, TRACK.characterType) || /\b\d{1,3}[- ]year[- ]old\b/i.test(value)) return;
     if (!T().typing && (T().codexNew || 0) >= TRACK.codexPerUpdate) return;
     T().codexNew = (T().codexNew || 0) + 1;
     card = getOrCreateCard(name, key, value);
@@ -1265,6 +1361,8 @@ function applyUpdate(rawName, field, value) {
   }
   if (/\b(NAME|PLACE|ITEM|CLOTHES|INJURY|MOOD|FEELING|TRAITS|NEW PERSONALITY|EVENT|STATE|KIND|WHAT IT CAN DO|WHO|WHAT HAPPENED|CLAIM|RUMOR|GOAL|THOUGHT|MEMORY|FACT|SHORT DESCRIPTION|DESCRIPTION)\b/.test(rawName + " " + value)) return;
   const { key, op } = parseField(field);
+  if (key === "loc") { value = placeName(value); if (!value) return; }
+  if (key === "place") { rawName = placeName(rawName); if (!rawName) return; }
   let engine = FIELD_ENGINE[key] || "character";
   if (FORGE_FIELDS.includes(key) && forgeTarget(rawName)) engine = "forge";   // e.g. Moonblade|condition|cracked
   else if (key === "ability" && engineOn("mastery") && masteryPerson(rawName)) engine = "mastery";   // Mara|ability+|perfect memory
@@ -1397,6 +1495,34 @@ function tidyCards() {
   }
   // equipment cards for ordinary gear ("Worn Dagger" is just a dagger)
   for (const c of storyCards.slice()) if (isForgeCard(c) && mine(c) && !isSpecialName(c.title)) remove(c);
+  // 1.2.2: a place card named with a whole description ("The Villa. A luxurious mansion...")
+  // joins the place's real card, or is renamed to just the place's name
+  for (const c of storyCards.slice()) {
+    if (!place(c) || !mine(c) || !storyCards.includes(c)) continue;
+    const nm = placeName(c.title);
+    if (!nm || nm === c.title.trim()) continue;
+    const real = storyCards.find(o => o !== c && place(o) && (normKey(o.title) === normKey(nm) || splitList(o.keys).some(k => normKey(k) === normKey(nm))));
+    const sc0 = findCard(TRACK.sceneTitle);
+    const fixScene = to => { if (sc0) { const s0 = readScene(sc0); if (normKey(s0.loc) === normKey(c.title)) { s0.loc = to; writeScene(sc0, s0); } } };
+    if (real) { fixScene(real.title); remove(c); log("Genesis Engine: merged \"" + c.title + "\" into \"" + real.title + "\""); }
+    else { forget(c); const old = c.title; c.title = nm; c.keys = nm; if (hasPlaceholderBody(c)) c.entry = nm + "."; made.push({ n: lc(nm), t: c.type }); fixScene(nm); log("Genesis Engine: renamed \"" + old + "\" to \"" + nm + "\""); }
+  }
+  // 1.2.2: a person filed as a faction, creature or lore entry joins their character card
+  for (const c of storyCards.slice()) {
+    if (!isCodexCard(c) || !mine(c) || !storyCards.includes(c)) continue;
+    const who = findCard(c.title, TRACK.characterType);
+    if (who && who !== c) { const t = c.title; mergeCharCards(who, c); forget(c); log("Genesis Engine: \"" + t + "\" is " + who.title + ", not a " + lc(c.type)); }
+  }
+  // 1.2.2: a nickname card ('Nicoletta "Nico" Ferraro') joins the character's main card
+  for (const c of storyCards.slice()) {
+    if (!isCharCard(c) || !mine(c) || !storyCards.includes(c)) continue;
+    const pl0 = lc(readScene(findCard(TRACK.sceneTitle)).player || "");
+    if (lc(c.title) === pl0) continue;
+    for (const v of nameVariants(c.title)) {
+      const main = storyCards.find(o => o !== c && isCharCard(o) && (lc(o.title) === lc(v) || splitList(o.keys).some(k => lc(k) === lc(v)) || firstWord(o.title) === firstWord(v)));
+      if (main) { const t = c.title; mergeCharCards(main, c); addKey(main, t); log("Genesis Engine: merged \"" + t + "\" into \"" + main.title + "\""); break; }
+    }
+  }
   // 2) twins
   const twin = (a, b) => {
     if (lc(a.type) !== lc(b.type) && !(isCharCard(a) && isCharCard(b))) return false;
@@ -1727,6 +1853,37 @@ function autoManager() {
     }
   }
 
+  // 4b) 1.2.2: a Location is only the place's name; long memories, thoughts and goals are shortened
+  if (engineOn("character")) {
+    for (const c of storyCards) {
+      if (!isCharCard(c) || splitCard(c.entry).blocks["[Status]"] === undefined) continue;
+      const s = readStatus(c.entry);
+      if (s.loc && placeName(s.loc) !== s.loc) {
+        const nm = placeName(s.loc), pc = findCard(nm, TRACK.placeType);
+        s.loc = pc ? pc.title : nm;
+        writeStatus(c, s); genesisLog("shortened " + c.title + "'s Location to the place's name");
+      }
+    }
+    if (scene && sc.loc && placeName(sc.loc) !== sc.loc) { sc.loc = placeName(sc.loc); writeScene(scene, sc); genesisLog("shortened the scene's Location to the place's name"); }
+  }
+  if (engineOn("mind")) {
+    for (const c of storyCards) {
+      if (!isCharCard(c)) continue;
+      const sp = splitCard(c.entry);
+      if (sp.blocks["[Mind]"] === undefined) continue;
+      const m = readFields(sp.blocks["[Mind]"], MIND);
+      const mem = (m.Memories || "").split(/\s*;\s*/).filter(Boolean);
+      const short = mem.map(x => shortNote(x));
+      const g = m.Goal ? shortNote(m.Goal) : m.Goal, th = m.Thoughts ? shortNote(m.Thoughts) : m.Thoughts;
+      if (short.join("; ") !== mem.join("; ") || g !== m.Goal || th !== m.Thoughts) {
+        m.Memories = short.join("; "); m.Goal = g; m.Thoughts = th;
+        sp.blocks["[Mind]"] = writeFields(MIND, m);
+        joinCard(c, sp.body, sp.blocks);
+        genesisLog("shortened long notes on " + c.title);
+      }
+    }
+  }
+
   if (full) {
     T().lastFullCheck = currentTurn();
     // 5) a failed update is retried once by the output script; after that it waits
@@ -1793,7 +1950,7 @@ function TrackerInput(text) {
     text = text.replace(new RegExp("\\/track\\s+([^|\\n]+)\\|([^|\\n]+)\\|([^\\n]+?)" + END, "gi"),
       (_, n, f, v) => { found = true; applyUpdate(n, f, v); return ""; });
     T().typing = false;
-    if (!found) return { text: original };          // normal input: never touch it
+    if (!found) { followMove(original); return { text: original }; }   // normal input: never touch it (the scene may follow you)
     // Only commands were typed (Do / Say / Story mode). AI Dungeon rejects empty
     // input and "stop", so send an invisible character instead: the AI simply
     // continues the story, and a forced /update check happens on this same turn.
@@ -2028,6 +2185,7 @@ function TrackerOutput(text) {
     if (!trackerTurn) autoManager();          // Genesis core: never on an engine update turn
 
     if (trackerTurn) return { text: "\u200B" };   // tracker turn: show nothing in the story
+    followMove(text);                              // 1.2.2: the scene follows you between updates
 
     text = text.replace(/(@@|\[\[)[^@\]\n]*$/, "");        // remove a half-written tag at the end
     text = text.replace(/\[\s*\]/g, "");                    // leftovers of tags AI Dungeon emptied
