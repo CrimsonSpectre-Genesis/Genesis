@@ -1,6 +1,6 @@
 # Changelog
 
-## Valor Engine : Genesis 1.2.2 (16 December 2026, playtested, not yet published)
+## Valor Engine : Genesis 1.2.2 (16 December 2026, published on AI Dungeon)
 
 **A new standalone: Genesis Core + Valor Engine.** Valor is planned for Genesis Alpha; this standalone comes first. Genesis Beta and the other standalones are unchanged.
 - **Three kinds of named moves**, for the player and every character: signature moves (one character's own), combos (a chain of moves) and tag-team moves (done with a named partner).
