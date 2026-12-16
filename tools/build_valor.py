@@ -147,6 +147,33 @@ rep("    followMove(text);                              // 1.2.2: the scene foll
 rep('    if (asked && !T().glogDirty) genesisLog("full check done, nothing needed fixing");\n  }\n  writeLogCard();',
     '    if (asked && !T().glogDirty) genesisLog("full check done, nothing needed fixing");\n  }\n  if (engineOn("valor")) valorUpkeep();\n  writeLogCard();')
 
+# update replies: a tag the AI left open at the end of a line still counts, the reply is
+# logged for checking, and an update that only looked for new moves may find none (not a failure)
+rep('    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-attach the primer',
+    r'''    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-attach the primer
+    if (trackerTurn) {
+      log("Tracker: update reply: " + text.slice(0, 300).replace(/\n/g, " / "));
+      text = text.replace(/^@@([^|@\n]+)\|([^|@\n]+)\|\s*@{0,2}\s*\1\s*\|\s*\2\s*\|/, "@@$1|$2|");     // the AI repeated the primer
+      text = text.split("\n").map(l => {
+        const opens = (l.match(/@@/g) || []).length;
+        if (opens % 2 === 1 && /@@[^@]*\|[^@]*\|[^@]+$/.test(l)) return l.replace(/\s*$/, "@@");                 // "@@Kai|signature|Wrath: ..." left open
+        if (!opens && /^\s*[A-Z][^|@\n]{0,60}\|\s*[a-z+-]{2,15}\s*\|[^@\n]+$/.test(l)) return "@@" + l.trim() + "@@";  // "Kai|signature|..." with no @@ at all
+        return l;
+      }).join("\n");
+    }''')
+rep("      if (real >= 1) { T().retryCheck = false;",
+    "      if (real >= 1 || T().valorOnlyUpdate) { T().retryCheck = false;")
+# the update primer: a move that needs describing gets its tag started
+rep('    const primer = engineOn("character")', '    let primer = engineOn("character")')
+rep("    T().trackerPrimer = primer;",
+    r'''    T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookFirst;
+    if (chosen.includes("valor") && !engineOn("character") && T().valorLookFirst) primer = "@@" + T().valorLookFirst + "|look|";
+    T().valorLookFirst = "";
+    T().trackerPrimer = primer;''')
+rep("        needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });\n",
+    "        needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });\n"
+    "        T().valorLookFirst = needV[0].title;\n")
+
 import os
 os.makedirs("standalones/valor", exist_ok=True)
 open("standalones/valor/library.js", "w").write(s)

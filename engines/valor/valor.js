@@ -56,7 +56,8 @@ function readMove(card) {
     partner: f.With || "", steps: f.Steps || "", look: lc(f["Looks like"]) === VALOR.notDescribed ? "" : (f["Looks like"] || ""),
     used: parseInt(f.Used, 10) || 0 };
 }
-const stepList = s => (s || "").split(/\s*(?:>|->|→|,\s*then\b|\bthen\b|;)\s*/i).map(x => x.trim()).filter(Boolean);
+const noStop = s => (s || "").trim().replace(/[\s.!?,;]+$/, "");   // Do mode adds a full stop at the end
+const stepList = s => (s || "").split(/\s*(?:>|->|→|,\s*then\b|\bthen\b|;)\s*/i).map(noStop).filter(Boolean);
 // the sentence the AI reads at the top of a move card
 function moveHeader(m) {
   const you = !m.owner || isYou(m.owner);
@@ -71,13 +72,13 @@ function writeMove(card, m) {
   const sp = splitCard(card.entry);
   if (generatedBody(card, sp.body)) sp.body = moveHeader(m);       // a description the player wrote is kept
   sp.blocks["[Valor]"] = writeFields(VALOR_FIELDS, { Owner: m.owner, Type: m.type, With: m.type === "tag-team" ? m.partner : "",
-    Steps: m.type === "combo" ? stepList(m.steps).join(" > ") : "", "Looks like": m.look || VALOR.notDescribed, Used: String(m.used || 0) });
+    Steps: m.type === "combo" ? stepList(m.steps).join(" > ") : "", "Looks like": noStop(m.look) || VALOR.notDescribed, Used: String(m.used || 0) });
   joinCard(card, sp.body, sp.blocks);
 }
 
 // "Kai | combo | Twin Fang | Dragon Fang > spin kick | looks" -> a move
 function parseMoveArgs(str) {
-  const p = (str || "").split("|").map(x => x.trim());
+  const p = (str || "").split("|").map(noStop);
   if (p.length < 3) return null;
   const type = VALOR_TYPES[lc(p[1])];
   if (!type || !p[0] || !p[2]) return null;
@@ -212,9 +213,12 @@ function valorTag(rawName, key, value) {
   let move = (c ? c[1] : value).trim(), rest = c ? c[2].trim() : "";
   const m = { owner: rawName.trim(), type, move: "", partner: "", steps: "", look: "" };
   if (type === "tag-team") {
-    const w = move.match(/^(.*?)\s+(?:with|and|alongside)\s+(.+)$/i);
-    if (!w) return;
-    move = w[1].trim(); m.partner = w[2].trim(); m.look = rest;
+    const w = move.match(/^(.*?)\s+(?:with|alongside)\s+(.+)$/i);
+    const two = splitNames(rawName);
+    if (w) { move = w[1].trim(); m.partner = w[2].trim(); }
+    else if (two.length === 2) { m.owner = two[0]; m.partner = two[1]; }   // "Mara and Kai|tag|Twin Gale: ..."
+    else return;
+    m.look = rest;
   } else if (type === "combo") m.steps = rest;
   else m.look = rest;
   m.move = move.replace(/^["“']+|["”']+$/g, "").trim();

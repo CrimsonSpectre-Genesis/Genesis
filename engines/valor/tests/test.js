@@ -196,6 +196,32 @@ ok(!card(x, "Waltz") && /couldn't read/.test(card(x, "Genesis Log") ? card(x, "G
 turn(x, "/move Kai | tag | Lonely Pincer");
 ok(!card(x, "Lonely Pincer"), "a tag-team move needs a partner");
 
+// 16. found in the live playtest (16 December 2026)
+x = world([kai, mara]);
+turn(x, "> You /move You | combo | Rising Gale | low sweep > spinning heel kick > palm strike.");
+ok(/Steps: low sweep > spinning heel kick > palm strike\n/.test(card(x, "Rising Gale").entry) && !/strike\.\./.test(card(x, "Rising Gale").entry), "Do mode's full stop is dropped from a /move");
+turn(x, "> You /move Kai | signature | Dragon's Wrath | a blazing uppercut wreathed in fire.");
+ok(/Looks like: a blazing uppercut wreathed in fire\n/.test(card(x, "Dragon's Wrath").entry) && card(x, "Dragon's Wrath").entry.startsWith("Dragon's Wrath: Kai's signature move. A blazing uppercut wreathed in fire.\n"), "...and from a look");
+// the update starts the AI on the look tag of a move nobody described
+x.T().forceCheck = true;
+t = turn(x, null, h => h ? "a fluid three-strike chain that ends in a palm strike\n" : "Calm.");
+ok(/@@Rising Gale\|look\|$/.test(t.ctx), "the update primer starts Rising Gale's look tag");
+ok(/Looks like: a fluid three-strike chain that ends in a palm strike/.test(card(x, "Rising Gale").entry), "a look tag the AI left open at the end is still read");
+// tags with no @@ at all, and "Mara and Kai|tag|..."
+x.T().forceCheck = true; x.T().lastCheckTurn = 0;
+t = turn(x, null, h => h ? "Mara and Kai|tag|Storm Lance: Mara's arrow rides Kai's thrust\nKai|signature|Falling Lotus: a spinning axe kick" : "Calm.");
+sug = card(x, "Valor Suggestions").entry;
+ok(/Mara \| tag \| Storm Lance \| Kai \| Mara's arrow rides Kai's thrust/.test(sug), "\"Mara and Kai|tag|...\": Mara's move with Kai as partner");
+ok(/Kai \| signature \| Falling Lotus \| a spinning axe kick/.test(sug), "tags written without @@ are read on an update");
+ok(/update reply:/.test(x.logs.join("\n")), "the update reply is logged for checking");
+// an update that only looked for new moves and found none is not a failure
+x = world([kai]);
+turn(x, "/move Kai | signature | Dragon's Wrath | a blazing uppercut");
+let empties = 0;
+for (let j = 0; j < 40; j++) { t = turn(x, null, h => h ? "" : "Calm."); }
+ok(!/came back empty/.test(x.logs.join("\n")) && !(card(x, "Genesis Log") && /came back empty/.test(card(x, "Genesis Log").entry)), "no new moves: an empty update is not reported as a failure");
+ok(!x.T().failStreak, "...and the update interval is not doubled");
+
 // 15. normal play is untouched: typed turns always get a story reply
 x = world([kai, mara]);
 let blank = 0;
