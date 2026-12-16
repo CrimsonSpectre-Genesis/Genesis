@@ -1,6 +1,6 @@
 # Changelog
 
-## Valor Engine : Genesis 1.2.2 (16 December 2026, in testing)
+## Valor Engine : Genesis 1.2.2 (16 December 2026, playtested, not yet published)
 
 **A new standalone: Genesis Core + Valor Engine.** Valor is planned for Genesis Alpha; this standalone comes first. Genesis Beta and the other standalones are unchanged.
 - **Three kinds of named moves**, for the player and every character: signature moves (one character's own), combos (a chain of moves) and tag-team moves (done with a named partner).
@@ -10,7 +10,9 @@
 - **When you name a move in your action**, the AI is reminded how it goes (a combo's steps in order). A tag-team move whose partner isn't in the scene is flagged as impossible right now (when the scene is known).
 - **Suggestions, never automatic:** at an update, the AI can suggest named moves it saw in the story. They go on the "Valor Suggestions" card (never read by the AI). `/valor yes 1`, `/valor no 1`, `/valor yes all`; edit or delete a line before answering. Dropped moves are not suggested again.
 - **Switches** on the Genesis Engine card: Valor Engine, Move suggestions, NPC moves.
-- Built with `tools/build_valor.py` from `beta/library.js` and `engines/valor/valor.js`. Tests: `engines/valor/tests/test.js`.
+- **Updates that work with Valor alone.** With no scene to start from, an update starts with one finished tag (a move's own look, which changes nothing) so the AI writes tags rather than story; a move nobody described gets its look tag started; the update shows an example and asks for short phrases. A tag the AI leaves open, or writes without @@, is still read. Story text is never taken as a move's look. An update that finds no new moves is not counted as a failure.
+- Found in a soft playtest on AI Dungeon (16 December 2026, about 18 turns, deleted afterwards): Do mode's full stop at the end of a `/move` is dropped; "Mara and Kai|tag|Twin Gale" is read as Mara's move with Kai as partner; a bare `@@` update made the AI write story, fixed as above. Signature, combo (steps in order) and tag-team moves were all written as their cards describe.
+- Built with `tools/build_valor.py` from `beta/library.js` and `engines/valor/valor.js`. Tests: `engines/valor/tests/test.js` (80).
 
 ## Genesis Beta 1.2.2, standalones 1.2.2 (14 December 2026)
 
