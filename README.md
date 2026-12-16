@@ -9,19 +9,20 @@ Made by **CrimsonSpectre**. The scripts are also published on AI Dungeon. Search
 | Folder | Script | What it does |
 |---|---|---|
 | `beta/` | **Genesis Beta 1.2.2** | Genesis Core + Character, World, Mind, Codex, Forge and Mastery engines, each with its own switch (Mastery starts off). |
-| `standalones/character/` | **Character Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + Character Engine only. |
-| `standalones/world/` | **World Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + World Engine only. |
-| `standalones/mind/` | **Mind Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + Mind Engine only. |
-| `standalones/codex/` | **Codex Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + Codex Engine only. |
-| `standalones/forge/` | **Forge Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + Forge Engine only. |
-| `standalones/mastery/` | **Mastery Engine : Genesis 1.2.2** (1.2 on AI Dungeon) | Genesis Core + Mastery Engine only. |
+| `standalones/character/` | **Character Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + Character Engine only. |
+| `standalones/world/` | **World Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + World Engine only. |
+| `standalones/mind/` | **Mind Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + Mind Engine only. |
+| `standalones/codex/` | **Codex Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + Codex Engine only. |
+| `standalones/forge/` | **Forge Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + Forge Engine only. |
+| `standalones/mastery/` | **Mastery Engine : Genesis 1.2.2** (1.2.2 on AI Dungeon) | Genesis Core + Mastery Engine only. |
+| `standalones/valor/` | **Valor Engine : Genesis 1.2.2** (in testing, not yet on AI Dungeon) | Genesis Core + Valor Engine only. Valor is planned for Genesis Alpha, so Genesis Beta doesn't include it. |
 | `addons/ember/` | **Ember Engine : Genesis Add-on 1.2.3** (18+) | Romance add-on. Needs a Genesis script, and only for Mature or Unrated scenarios. [On AI Dungeon](https://play.aidungeon.com/script/2W5pv2shc1HG/ember-engine-genesis-add-on) |
 | `addons/world-roulette/` | **World Roulette 1.6** | Add-on for random-world stories (made for Between Worlds : The Emporium, #1 in the Between Worlds series): sales quotas (counting quantities and several items per sale) and Disruption raised by damaging sales, the Closing Bell, a jump to one of 50 random world ideas, a "Current World" card the AI fills in after each jump (one hidden turn per world), the bedroom rule (only characters in the player's bedroom travel), and scenario extras (a scenario's own built-in copy can add its own story events). Run it below Genesis (and below Ember, if used). |
 | `examples/omerta-academy/` | **The Omertà Academy** (18+, Unrated) | Example scenario built on Genesis Beta + Ember, in two versions: The Heiresses and The Heirs. |
 
 Each script folder holds the four AI Dungeon script files: `library.js`, `input.js`, `context.js` and `output.js`. The example folder holds story cards and plot text instead.
 
-The standalones are built from `beta/library.js` with `python3 tools/build_standalones.py`. Tests: `node beta/tests/test11.js`, `node beta/tests/test12.js`, `node addons/ember/tests/<file>.js` and `node addons/world-roulette/tests/test.js`.
+The standalones are built from `beta/library.js` with `python3 tools/build_standalones.py`. The Valor standalone is built with `python3 tools/build_valor.py`, which adds `engines/valor/valor.js` to a copy of the core (Genesis Beta itself is untouched). Tests: `node engines/valor/tests/test.js`, `node beta/tests/test11.js`, `node beta/tests/test12.js`, `node addons/ember/tests/<file>.js` and `node addons/world-roulette/tests/test.js`.
 
 ## The engines
 
@@ -32,6 +33,7 @@ The standalones are built from `beta/library.js` with `python3 tools/build_stand
 - **Codex Engine:** factions, creatures and lore get their own cards with known facts.
 - **Forge Engine:** special named items get their own cards (Owner, Type, Condition, Where, Abilities, History).
 - **Mastery Engine** (off by default in Genesis Beta): a [Mastery] section with Skills, Magic, Powers and Abilities, each with its own switch. Levels are optional and a new level replaces the old one.
+- **Valor Engine** (standalone for now; planned for Genesis Alpha): named signature moves, combos and tag-team moves for the player and every character. Each move gets its own card (owner, type, partner, steps, what it looks like, times used), so the AI writes it the same way every time; character cards list move names only. Add moves with `/move`, remove them with `/unmove`, or edit the cards. The AI suggests moves it sees on a "Valor Suggestions" card, and nothing becomes a move until you confirm it (`/valor yes 1`). Switches: Move suggestions, NPC moves.
 - **Ember Engine** (add-on, 18+): follows romance and chemistry between adult characters: Nature, Experience, Romance, Spark, Curious about, Limits and Secrets, plus a Heat setting (tease, steamy or graphic explicit). Its safeguards are always on: adults only, consent first, and limits are firm.
 
 ## How to install

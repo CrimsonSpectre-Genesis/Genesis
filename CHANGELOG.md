@@ -1,5 +1,17 @@
 # Changelog
 
+## Valor Engine : Genesis 1.2.2 (16 December 2026, in testing)
+
+**A new standalone: Genesis Core + Valor Engine.** Valor is planned for Genesis Alpha; this standalone comes first. Genesis Beta and the other standalones are unchanged.
+- **Three kinds of named moves**, for the player and every character: signature moves (one character's own), combos (a chain of moves) and tag-team moves (done with a named partner).
+- **A card for each move**, triggered by the move's name: whose it is, the type, the partner, the steps, what it looks like and how often it has been used. The AI reads it whenever the move comes up, so the move looks the same every time.
+- **Character cards list move names only**, in a [Valor] section. Writing a new name there gives that character a new move, which the AI describes at the next update.
+- **Commands:** `/move Kai | signature | Dragon's Wrath | a blazing uppercut`, `/move Kai | combo | Twin Fang | Dragon Fang > spin kick > Dragon's Wrath`, `/move Kai | tag | Storm Pincer | Mara | they strike from both sides`, `/move You | ...` for your own moves, `/unmove Kai | Twin Fang`.
+- **When you name a move in your action**, the AI is reminded how it goes (a combo's steps in order). A tag-team move whose partner isn't in the scene is flagged as impossible right now (when the scene is known).
+- **Suggestions, never automatic:** at an update, the AI can suggest named moves it saw in the story. They go on the "Valor Suggestions" card (never read by the AI). `/valor yes 1`, `/valor no 1`, `/valor yes all`; edit or delete a line before answering. Dropped moves are not suggested again.
+- **Switches** on the Genesis Engine card: Valor Engine, Move suggestions, NPC moves.
+- Built with `tools/build_valor.py` from `beta/library.js` and `engines/valor/valor.js`. Tests: `engines/valor/tests/test.js`.
+
 ## Genesis Beta 1.2.2, standalones 1.2.2 (14 December 2026)
 
 **Tidier cards on long stories.** Found in a 268-turn playthrough where the player mostly typed.
