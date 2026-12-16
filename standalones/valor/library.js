@@ -1796,6 +1796,15 @@ function suggestMove(m) {
   saveSuggestions(list);
 }
 
+// what the AI writes as a move's look must be a short phrase, not story text that ran on
+// ("The second arrow grazes your collarbone..." was once written as a look in a playtest)
+function goodLook(v, owner) {
+  v = noStop(v);
+  if (!v || v.split(/\s+/).length > 25 || /["“”]/.test(v)) return false;
+  if (/\b(you|your|yourself)\b/i.test(v) && !valorIsPlayer(owner || "")) return false;   // only the player's own move may say "you"
+  return !/[.!?]\s+[A-Z]/.test(v);                                                        // one phrase, not several sentences
+}
+
 // ---- tags from the AI's update (and /track typed by the player) ----
 //   Kai|signature|Dragon's Wrath: a blazing uppercut
 //   Kai|combo|Twin Fang: Dragon Fang > spin kick > Dragon's Wrath
@@ -1806,8 +1815,8 @@ function valorTag(rawName, key, value) {
     const card = findMoveCard(rawName);
     if (!card) return;
     const m = readMove(card);
-    if (m.look && !T().typing) return;                 // the AI only fills in a missing description
-    m.look = shortNote(value, 160);
+    if (!T().typing && (m.look || !goodLook(value, m.owner))) return;   // the AI only fills in a missing description
+    m.look = T().typing ? value : shortNote(value, 160);
     writeMove(card, m);
     return;
   }
@@ -1826,7 +1835,7 @@ function valorTag(rawName, key, value) {
   } else if (type === "combo") m.steps = rest;
   else m.look = rest;
   m.move = move.replace(/^["“']+|["”']+$/g, "").trim();
-  if (m.look) m.look = shortNote(m.look, 160);
+  if (m.look) m.look = T().typing || goodLook(m.look, m.owner) ? shortNote(m.look, 160) : "";   // story text is not a look
   if (T().typing) addMove(m); else suggestMove(m);
 }
 
@@ -2528,7 +2537,8 @@ function TrackerContext(text) {
         "): NAME|signature|MOVE: WHAT IT LOOKS LIKE, NAME|combo|MOVE: STEP > STEP > STEP (a named chain of moves), " +
         "NAME|tag|MOVE with PARTNER: WHAT IT LOOKS LIKE (a named move two people do together)");
       if (movesToDescribe().length) vs.push("MOVE|look|WHAT IT LOOKS LIKE (for each move listed below as not described yet)");
-      if (vs.length) G.valor = vs.join(", ");
+      if (vs.length) G.valor = vs.join(", ") + ". Example: @@Kai|signature|Dragon's Wrath: a blazing uppercut wreathed in fire@@ " +
+        "Each value is a short phrase of under 15 words, never story text; if there is nothing new, write no tags";
     }
     if (engineOn("mind")) G.mind =
       "minds (named characters other than the player): NAME|goal|WHAT THEY WANT NOW, NAME|thought|A PRIVATE THOUGHT RIGHT NOW, " +
@@ -2593,17 +2603,16 @@ function TrackerContext(text) {
           needV.map(c => c.title + " (" + moveHeader(readMove(c)).replace(/^[^:]*:\s*/, "").replace(/\.$/, "") + ")").join("; ") + ".\n";
         const va = (T().valorAsked = T().valorAsked || {});
         needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });
-        T().valorLookFirst = needV[0].title;
+        T().valorLookAsked = true;
       }
     }
     // prime the reply so the AI starts writing tags straight away
     // (it always ends inside a tag, so the AI has to start writing)
-    let primer = engineOn("character")
+    const primer = engineOn("character")
       ? (sc.player ? "@@Scene|player|" + sc.player + "@@\n" : "") + "@@Scene|loc|"
       : "@@" + (engineOn("world") && sc.loc ? sc.loc + "|condition|" : "");
-    T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookFirst;
-    if (chosen.includes("valor") && !engineOn("character") && T().valorLookFirst) primer = "@@" + T().valorLookFirst + "|look|";
-    T().valorLookFirst = "";
+    T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookAsked;
+    T().valorLookAsked = false;
     T().trackerPrimer = primer;
     text = text.replace(/\s+$/, "") + "\n\n" + task + primer;
     return { text };

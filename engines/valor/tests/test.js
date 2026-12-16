@@ -14,6 +14,7 @@ function world(cards) {
 let fails = 0;
 const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
 const card = (x, t) => x.storyCards.find(c => c.title === t);
+const goodLookOf = (x, v, o) => vm.runInContext("goodLook(" + JSON.stringify(v) + "," + JSON.stringify(o) + ")", x);
 const PLOT = "PLAYER CHARACTER\nName: Aria\nAge: 20\n\n";
 // one turn: typed action (null = Continue); reply = the AI's text (a function gets whether it is an update turn)
 function turn(x, action, reply, story) {
@@ -202,11 +203,16 @@ turn(x, "> You /move You | combo | Rising Gale | low sweep > spinning heel kick 
 ok(/Steps: low sweep > spinning heel kick > palm strike\n/.test(card(x, "Rising Gale").entry) && !/strike\.\./.test(card(x, "Rising Gale").entry), "Do mode's full stop is dropped from a /move");
 turn(x, "> You /move Kai | signature | Dragon's Wrath | a blazing uppercut wreathed in fire.");
 ok(/Looks like: a blazing uppercut wreathed in fire\n/.test(card(x, "Dragon's Wrath").entry) && card(x, "Dragon's Wrath").entry.startsWith("Dragon's Wrath: Kai's signature move. A blazing uppercut wreathed in fire.\n"), "...and from a look");
-// the update starts the AI on the look tag of a move nobody described
+// a look the AI wrote as story text is refused (the live AI once ran on with the story)
 x.T().forceCheck = true;
-t = turn(x, null, h => h ? "a fluid three-strike chain that ends in a palm strike\n" : "Calm.");
-ok(/@@Rising Gale\|look\|$/.test(t.ctx), "the update primer starts Rising Gale's look tag");
+t = turn(x, null, h => h ? "Rising Gale|look|The second arrow grazes your collarbone, the fletching tearing through your tunic. You don't flinch.@@" : "Calm.");
+ok(/Example: @@Kai\|signature\|Dragon's Wrath: a blazing uppercut wreathed in fire@@/.test(t.ctx) && /never story text/.test(t.ctx), "the update shows an example and asks for short phrases");
+ok(/@@$/.test(t.ctx) && !/\|look\|$/.test(t.ctx), "the update primer is the plain @@");
+ok(/Looks like: not described yet/.test(card(x, "Rising Gale").entry), "story text is not taken as a look");
+x.T().forceCheck = true;
+t = turn(x, null, h => h ? "Rising Gale|look|a fluid three-strike chain that ends in a palm strike\n" : "Calm.");
 ok(/Looks like: a fluid three-strike chain that ends in a palm strike/.test(card(x, "Rising Gale").entry), "a look tag the AI left open at the end is still read");
+ok(!goodLookOf(x, "a blur of steel. Then he laughs and walks away", "Kai") && goodLookOf(x, "you vanish in a flash of silver", "You") && !goodLookOf(x, "you vanish in a flash", "Kai"), "look check: one phrase; \"you\" only for the player's moves");
 // tags with no @@ at all, and "Mara and Kai|tag|..."
 x.T().forceCheck = true; x.T().lastCheckTurn = 0;
 t = turn(x, null, h => h ? "Mara and Kai|tag|Storm Lance: Mara's arrow rides Kai's thrust\nKai|signature|Falling Lotus: a spinning axe kick" : "Calm.");

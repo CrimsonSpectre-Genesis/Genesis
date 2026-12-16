@@ -192,6 +192,15 @@ function suggestMove(m) {
   saveSuggestions(list);
 }
 
+// what the AI writes as a move's look must be a short phrase, not story text that ran on
+// ("The second arrow grazes your collarbone..." was once written as a look in a playtest)
+function goodLook(v, owner) {
+  v = noStop(v);
+  if (!v || v.split(/\s+/).length > 25 || /["“”]/.test(v)) return false;
+  if (/\b(you|your|yourself)\b/i.test(v) && !valorIsPlayer(owner || "")) return false;   // only the player's own move may say "you"
+  return !/[.!?]\s+[A-Z]/.test(v);                                                        // one phrase, not several sentences
+}
+
 // ---- tags from the AI's update (and /track typed by the player) ----
 //   Kai|signature|Dragon's Wrath: a blazing uppercut
 //   Kai|combo|Twin Fang: Dragon Fang > spin kick > Dragon's Wrath
@@ -202,8 +211,8 @@ function valorTag(rawName, key, value) {
     const card = findMoveCard(rawName);
     if (!card) return;
     const m = readMove(card);
-    if (m.look && !T().typing) return;                 // the AI only fills in a missing description
-    m.look = shortNote(value, 160);
+    if (!T().typing && (m.look || !goodLook(value, m.owner))) return;   // the AI only fills in a missing description
+    m.look = T().typing ? value : shortNote(value, 160);
     writeMove(card, m);
     return;
   }
@@ -222,7 +231,7 @@ function valorTag(rawName, key, value) {
   } else if (type === "combo") m.steps = rest;
   else m.look = rest;
   m.move = move.replace(/^["“']+|["”']+$/g, "").trim();
-  if (m.look) m.look = shortNote(m.look, 160);
+  if (m.look) m.look = T().typing || goodLook(m.look, m.owner) ? shortNote(m.look, 160) : "";   // story text is not a look
   if (T().typing) addMove(m); else suggestMove(m);
 }
 
