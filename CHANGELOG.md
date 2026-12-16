@@ -2,6 +2,8 @@
 
 ## Valor Engine : Genesis 1.2.2 (16 December 2026, published on AI Dungeon)
 
+**Fix (16 December 2026, later the same day):** a move's name inside the title of a song or story ("the Ballad of Dusk and Dawn", "the tale of Dusk and Dawn") no longer counts as a use of the move, and doesn't remind the AI how the move goes. Found while building the Dusk and Dawn scenario.
+
 **A new standalone: Genesis Core + Valor Engine.** Valor is planned for Genesis Alpha; this standalone comes first. Genesis Beta and the other standalones are unchanged.
 - **Three kinds of named moves**, for the player and every character: signature moves (one character's own), combos (a chain of moves) and tag-team moves (done with a named partner).
 - **A card for each move**, triggered by the move's name: whose it is, the type, the partner, the steps, what it looks like and how often it has been used. The AI reads it whenever the move comes up, so the move looks the same every time.

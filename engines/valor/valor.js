@@ -272,12 +272,18 @@ function moveNameRe(name) {
   const flags = core.length >= 8 || /\s/.test(core) ? "i" : "";
   return new RegExp("(?:^|[^A-Za-z0-9'])" + escRe(core).replace(/'/g, "['’]") + "(?![A-Za-z0-9])", flags);
 }
+// a move's name inside the title of a song or story ("the Ballad of Dusk and Dawn") is not a use of it
+const TITLE_OF = "(?:ballads?|songs?|tales?|legends?|sagas?|stor(?:y|ies)|lays?|hymns?|epics?|chronicles?|poems?|verses?)\\s+of\\s+(?:the\\s+)?";
 function namedMoves(text) {
   if (!text) return [];
   const out = [];
   for (const c of storyCards) {
     if (!isMoveCard(c)) continue;
-    if ([c.title, ...splitList(c.keys)].some(k => k.trim().length >= 3 && moveNameRe(k).test(text))) out.push(c);
+    if ([c.title, ...splitList(c.keys)].some(k => {
+      if (k.trim().length < 3) return false;
+      const t = text.replace(new RegExp(TITLE_OF + escRe(k.trim()).replace(/'/g, "['’]") + "(?![A-Za-z0-9])", "gi"), " ");
+      return moveNameRe(k).test(t);
+    })) out.push(c);
   }
   return out;
 }

@@ -231,6 +231,16 @@ ok(/\n@@Dragon's Wrath\|look\|a blazing uppercut@@\n@@$/.test(x.T().trackerPrime
 ok(!/came back empty/.test(x.logs.join("\n")) && !(card(x, "Genesis Log") && /came back empty/.test(card(x, "Genesis Log").entry)), "no new moves: an empty update is not reported as a failure");
 ok(!x.T().failStreak, "...and the update interval is not doubled");
 
+// 17. a move named in a song's or story's title is not a use (Dusk and Dawn playtest, 16 December 2026)
+x = world([kai]);
+turn(x, "/move Kai | tag | Dusk and Dawn | You | light and shadow strike as one");
+turn(x, null, "Every child sings the Ballad of Dusk and Dawn. The old tale of Dusk and Dawn is famous. Songs of dusk and dawn fill the inns.");
+ok(/Used: 0/.test(card(x, "Dusk and Dawn").entry), "\"the Ballad of Dusk and Dawn\" and \"tale of Dusk and Dawn\" don't count as uses");
+t = turn(x, "> Kai, Dusk and Dawn, now!", "Light and shadow strike as one: Dusk and Dawn! The bards will add a verse to the Ballad of Dusk and Dawn.");
+ok(/Used: 1/.test(card(x, "Dusk and Dawn").entry) && /\[Valor: Dusk and Dawn:/.test(t.ctx), "a real use still counts once, and the AI still gets the note");
+t = turn(x, "> I hum the Ballad of Dusk and Dawn.", "You hum.");
+ok(!/\[Valor:/.test(t.ctx) && /Used: 1/.test(card(x, "Dusk and Dawn").entry), "humming the ballad is not using the move");
+
 // 15. normal play is untouched: typed turns always get a story reply
 x = world([kai, mara]);
 let blank = 0;
