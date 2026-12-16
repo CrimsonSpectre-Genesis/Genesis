@@ -2604,15 +2604,25 @@ function TrackerContext(text) {
         const va = (T().valorAsked = T().valorAsked || {});
         needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });
         T().valorLookAsked = true;
+        T().valorLookFirst = needV[0].title;
       }
     }
     // prime the reply so the AI starts writing tags straight away
     // (it always ends inside a tag, so the AI has to start writing)
-    const primer = engineOn("character")
+    let primer = engineOn("character")
       ? (sc.player ? "@@Scene|player|" + sc.player + "@@\n" : "") + "@@Scene|loc|"
       : "@@" + (engineOn("world") && sc.loc ? sc.loc + "|condition|" : "");
     T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookAsked;
     T().valorLookAsked = false;
+    // with no scene to start from, the reply starts with one finished tag (a move's own look, which
+    // changes nothing) so the AI sees the pattern and writes tags, not story; then the next tag
+    // is started: the look of a move nobody described yet, if there is one
+    if (chosen.includes("valor") && !engineOn("character")) {
+      const known = storyCards.find(c => isMoveCard(c) && readMove(c).look);
+      primer = (known ? "@@" + known.title + "|look|" + noStop(readMove(known).look) + "@@\n" : "@@You|moves|listed@@\n") +
+        "@@" + (T().valorLookFirst ? T().valorLookFirst + "|look|" : "");
+    }
+    T().valorLookFirst = "";
     T().trackerPrimer = primer;
     text = text.replace(/\s+$/, "") + "\n\n" + task + primer;
     return { text };
@@ -2632,7 +2642,7 @@ function TrackerOutput(text) {
     if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-attach the primer
     if (trackerTurn) {
       log("Tracker: update reply: " + text.slice(0, 300).replace(/\n/g, " / "));
-      text = text.replace(/^@@([^|@\n]+)\|([^|@\n]+)\|\s*@{0,2}\s*\1\s*\|\s*\2\s*\|/, "@@$1|$2|");     // the AI repeated the primer
+      text = text.replace(/(^|\n)@@([^|@\n]+)\|([^|@\n]+)\|\s*@{0,2}\s*\2\s*\|\s*\3\s*\|/, "$1@@$2|$3|");     // the AI repeated the primer
       text = text.split("\n").map(l => {
         const opens = (l.match(/@@/g) || []).length;
         if (opens % 2 === 1 && /@@[^@]*\|[^@]*\|[^@]+$/.test(l)) return l.replace(/\s*$/, "@@");                 // "@@Kai|signature|Wrath: ..." left open

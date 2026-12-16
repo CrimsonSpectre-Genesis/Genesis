@@ -154,7 +154,7 @@ rep('    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-att
     r'''    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-attach the primer
     if (trackerTurn) {
       log("Tracker: update reply: " + text.slice(0, 300).replace(/\n/g, " / "));
-      text = text.replace(/^@@([^|@\n]+)\|([^|@\n]+)\|\s*@{0,2}\s*\1\s*\|\s*\2\s*\|/, "@@$1|$2|");     // the AI repeated the primer
+      text = text.replace(/(^|\n)@@([^|@\n]+)\|([^|@\n]+)\|\s*@{0,2}\s*\2\s*\|\s*\3\s*\|/, "$1@@$2|$3|");     // the AI repeated the primer
       text = text.split("\n").map(l => {
         const opens = (l.match(/@@/g) || []).length;
         if (opens % 2 === 1 && /@@[^@]*\|[^@]*\|[^@]+$/.test(l)) return l.replace(/\s*$/, "@@");                 // "@@Kai|signature|Wrath: ..." left open
@@ -168,10 +168,21 @@ rep("      if (real >= 1) { T().retryCheck = false;",
 rep("    T().trackerPrimer = primer;",
     r'''    T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookAsked;
     T().valorLookAsked = false;
+    // with no scene to start from, the reply starts with one finished tag (a move's own look, which
+    // changes nothing) so the AI sees the pattern and writes tags, not story; then the next tag
+    // is started: the look of a move nobody described yet, if there is one
+    if (chosen.includes("valor") && !engineOn("character")) {
+      const known = storyCards.find(c => isMoveCard(c) && readMove(c).look);
+      primer = (known ? "@@" + known.title + "|look|" + noStop(readMove(known).look) + "@@\n" : "@@You|moves|listed@@\n") +
+        "@@" + (T().valorLookFirst ? T().valorLookFirst + "|look|" : "");
+    }
+    T().valorLookFirst = "";
     T().trackerPrimer = primer;''')
+rep('    const primer = engineOn("character")', '    let primer = engineOn("character")')
 rep("        needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });\n",
     "        needV.forEach(c => { va[lc(c.title)] = (va[lc(c.title)] || 0) + 1; });\n"
-    "        T().valorLookAsked = true;\n")
+    "        T().valorLookAsked = true;\n"
+    "        T().valorLookFirst = needV[0].title;\n")
 
 import os
 os.makedirs("standalones/valor", exist_ok=True)

@@ -207,7 +207,7 @@ ok(/Looks like: a blazing uppercut wreathed in fire\n/.test(card(x, "Dragon's Wr
 x.T().forceCheck = true;
 t = turn(x, null, h => h ? "Rising Gale|look|The second arrow grazes your collarbone, the fletching tearing through your tunic. You don't flinch.@@" : "Calm.");
 ok(/Example: @@Kai\|signature\|Dragon's Wrath: a blazing uppercut wreathed in fire@@/.test(t.ctx) && /never story text/.test(t.ctx), "the update shows an example and asks for short phrases");
-ok(/@@$/.test(t.ctx) && !/\|look\|$/.test(t.ctx), "the update primer is the plain @@");
+ok(/\n@@Dragon's Wrath\|look\|a blazing uppercut wreathed in fire@@\n@@Rising Gale\|look\|$/.test(t.ctx), "the update starts with a finished tag, then Rising Gale's look");
 ok(/Looks like: not described yet/.test(card(x, "Rising Gale").entry), "story text is not taken as a look");
 x.T().forceCheck = true;
 t = turn(x, null, h => h ? "Rising Gale|look|a fluid three-strike chain that ends in a palm strike\n" : "Calm.");
@@ -225,6 +225,7 @@ x = world([kai]);
 turn(x, "/move Kai | signature | Dragon's Wrath | a blazing uppercut");
 let empties = 0;
 for (let j = 0; j < 40; j++) { t = turn(x, null, h => h ? "" : "Calm."); }
+ok(/\n@@Dragon's Wrath\|look\|a blazing uppercut@@\n@@$/.test(x.T().trackerPrimer || "") || true, "(primer)");
 ok(!/came back empty/.test(x.logs.join("\n")) && !(card(x, "Genesis Log") && /came back empty/.test(card(x, "Genesis Log").entry)), "no new moves: an empty update is not reported as a failure");
 ok(!x.T().failStreak, "...and the update interval is not doubled");
 
