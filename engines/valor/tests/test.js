@@ -103,6 +103,8 @@ for (let i = 0; i < 14 && !task; i++) {
 }
 ok(/NAME\|signature\|MOVE: WHAT IT LOOKS LIKE/.test(task) && /NAME\|tag\|MOVE with PARTNER/.test(task), "the update asks for moves");
 ok(t.out === "​", "the update turn shows nothing");
+ok(/\n@@You\|moves\|listed@@\n@@$/.test(task), "with no moves yet, the update starts with a harmless finished tag");
+ok(!x.storyCards.some(c => /listed/.test(c.entry || "") && c.type !== "settings"), "...which changes no card");
 let sug = card(x, "Valor Suggestions").entry;
 ok(/1\. Kai \| signature \| Phoenix Rush \| a flaming dash/.test(sug), "suggestion 1: Kai's Phoenix Rush");
 ok(/2\. Mara \| tag \| Twin Gale \| Kai \| two arrows ride one wind/.test(sug), "suggestion 2: Mara and Kai's Twin Gale");
