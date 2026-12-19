@@ -344,7 +344,20 @@
         // nothing), then begin the next tag, so the AI carries on with tags.
         const me = W().you;
         E().primerDone = "##You|condition|" + (me && me.condition.length ? me.condition.join(", ") : "none") + "##";
-        E().primer = E().primerDone + "\n##";
+        // ...then open a tag that already has a name and field (as Genesis does with "@@Scene|loc|"):
+        // the named character seen most recently in the story, so even a one-line answer is a real update
+        const pl = playerAliases();
+        let who = "", at = -1;
+        for (const c of storyCards) {
+          if (!c || !CHAR_TYPES.includes(lc(c.type)) || !c.title || pl.includes(lc(c.title)) || isBlocked(c.title) || cardLooksMinor(c.entry)) continue;
+          for (const n of [c.title, c.title.split(/\s+/)[0]]) {
+            if (n.length < 3) continue;
+            const m = recent.toLowerCase().lastIndexOf(n.toLowerCase());
+            if (m > at) { at = m; who = c.title; }
+          }
+        }
+        E().primerOpen = who ? "##" + who + "|condition|" : "##";
+        E().primer = E().primerDone + "\n" + E().primerOpen;
         return { text: text.replace(/\s+$/, "") + "\n\n" + task + E().primer };
       }
 
@@ -387,9 +400,18 @@
       if (mine) {
         const done = E().primerDone || "";
         // the reply carries on from "##": "Mara|wound+|gash, serious##" (or restates the ## itself)
-        const body = done + "\n" + (/^\s*##/.test(text) ? "" : "##") + text;
+        const open = E().primerOpen || "##";
+        // the reply carries on from the open tag ("missing two fingers, bleeding##\n##You|wound+|...")
+        // or restates it from "##" or a full "Name|field|" line
+        const restated = /^\s*##/.test(text) || /^\s*[^|\n#]{1,40}\|\s*[^|\n#]{1,20}\|/.test(text);
+        // a first line that reads like story is never taken as the open tag's answer
+        const first = (text.split("\n").find(l => l.trim()) || "").replace(/##.*$/, "").trim();
+        const answer = first && first.split(/\s+/).length <= 12 && !/[.!?]["\u201D]?$/.test(first) &&
+          !/^(you|the|a|an|she|he|they|it|as|with|her|his|their|then|suddenly|meanwhile)\b/i.test(first);
+        const body = done + "\n" + (restated ? (/^\s*##/.test(text) ? "" : "##") : answer ? open : "") + text;
+        log("Carnage: update reply: " + text.slice(0, 200));
         const got = applyTags(body) - (done ? 1 : 0);            // the finished primer tag doesn't count
-        E().primer = ""; E().primerDone = "";
+        E().primer = ""; E().primerDone = ""; E().primerOpen = "";
         if (got > 0) { E().lastUpdate = turn(); E().retryAt = 0; } else E().retryAt = turn() + 2;   // nothing usable: try again in 2 turns
         syncWoundsCard();
         settings();

@@ -10,8 +10,8 @@
 - **Aftermath** note once the violence stops; **named deaths** "story decides" (default) or "protected"; **torture and interrogation** follow the player's lead; **Valor** moves land at the chosen intensity.
 - **Commands:** `/carnage`, `/carnage intensity | graphic`, `/carnage style | realistic`, `/carnage Mara | wound+ | broken arm, serious`, `heal`, `condition`, `condition-`, `scar+`, `/fade`.
 - **Safeguards:** never sexual violence; under-18 characters get no graphic harm and stay off the Wounds card (Ember's age check, copied in by `tools/build_carnage.py`); a player under 18 switches it off.
-- Live soft playtest (19 December 2026, private copy on the workbench): the AI answered the update's first tag and then wrote story without closing it; so the update now starts with one finished tag (the player's condition as it stands) and begins the next, tag lines written without the ## marks are still read, and the update shows an example. A setting command (`/carnage intensity | graphic`) keeps the rest of the action.
-- Tests: `addons/carnage/tests/test.js` (50) and `test-together.js` (Genesis Beta + Ember + Carnage in run order, 8).
+- Live soft playtest (19 December 2026, private copy on the workbench): the AI answered the update's first tag and then wrote story without closing it; so the update now starts with one finished tag (the player's condition as it stands) and opens the next for the named character seen most recently (so even a one-line answer counts), tag lines written without the ## marks are still read, and the update shows an example. A setting command (`/carnage intensity | graphic`) keeps the rest of the action.
+- Tests: `addons/carnage/tests/test.js` (51) and `test-together.js` (Genesis Beta + Ember + Carnage in run order, 8).
 
 ## Genesis Beta 1.2.3, standalones 1.2.3, Valor 1.2.3 (19 December 2026, not yet published)
 
