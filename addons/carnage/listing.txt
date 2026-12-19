@@ -1,0 +1,39 @@
+🩸 Carnage Engine: a violence and destruction add-on for Genesis (18+) · version 1.0
+
+Carnage makes violence in your story carry weight. Fights, ambushes, executions, explosions, a spell that backfires and levels a city: Carnage tells the AI how hard to hit, keeps track of who got hurt, and makes sure the story remembers. Wounds slow people down, serious ones leave scars, and when the violence ends, the story shows what it left behind.
+
+It isn't just for fights. A brawl, a massacre in the dark, a siege, a magic backlash with the scale of a bomb: Carnage scales with whatever the story throws at it. Named moves and finishers are left to the Valor Engine.
+
+Requires Genesis: works with Genesis Beta or any Genesis standalone, and alongside Ember. On its own, Carnage does nothing.
+For Mature or Unrated scenarios only, and for players 18+.
+
+What you get
+• Intensity: gritty (serious blood and death, written with weight), brutal (heavy, bone-breaking harm described plainly; the default) or graphic (full, vivid gore, nothing held back; Unrated scenarios only).
+• Style: cinematic (over-the-top spectacle, bigger-than-life physics; the default) or realistic (cold, grounded and clinical, focused on real consequences).
+• A "Carnage Wounds" card: every wounded character's wounds, condition and scars in one place. Wounds heal over time; serious ones leave scars. You can edit it, and Carnage keeps your changes.
+• Lasting wounds and Aftermath: injuries stay until they heal, and the story shows the damage once the dust settles. Both can be switched off.
+• Named deaths: "story decides" (named characters can die when the story makes it so) or "protected" (the party and named characters are badly hurt at worst). Carnage never kills anyone by itself.
+• Big catastrophes get a big scale, and darker scenes follow the player's lead and pace.
+• Hidden updates on a Continue, or type /carnage to update now.
+
+Commands (type in any mode)
+/carnage → update the wounds now (press Continue after)
+/carnage intensity | graphic → gritty, brutal or graphic
+/carnage style | realistic → cinematic or realistic
+/carnage Mara | wound+ | broken left arm, serious
+/carnage Mara | heal | broken left arm
+/carnage Mara | condition | limping
+/carnage Mara | scar+ | a scar across the cheek
+/fade → tone the violence down for the next few turns
+
+Always-on safeguards
+• Characters who are, or seem, under 18 never get graphic harm and stay off the Wounds card. If your own character seems under 18, Carnage stays off.
+• No sexual violence.
+• /fade is always there if a scene goes further than you want.
+
+How to install
+1. Add a Genesis script to your scenario (Scripts → + Add Script).
+2. Add Carnage Engine the same way, below Genesis (and below Ember, if you use it) in the run order.
+3. In your story, open the "Carnage Engine" card and set "Carnage Engine: on" and "Mature rating confirmed: yes". Intensity, Style, Lasting wounds, Aftermath and Named deaths are set on the same card.
+
+See it in action: Omertà: The Blood Accord.
