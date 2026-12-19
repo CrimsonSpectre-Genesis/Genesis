@@ -326,7 +326,8 @@
           "NAME|scar+|A PERMANENT MARK, " +
           "NAME|age|NUMBER (only for anyone under 18). " +
           "Use You for the player. Only named characters, not nameless enemies. Each value is a short phrase of under 12 words. " +
-          "Only tags, one per line. No story, no summaries.]\n";
+          "Example:\n##You|condition|bleeding, limping##\n##Kai|wound+|deep gash across the thigh, serious##\n" +
+          "Only tags, one per line, each closed with ##. Stop after the last tag: no story, no summaries.]\n";
         E().primer = "##You|condition|";
         return { text: text.replace(/\s+$/, "") + "\n\n" + task + E().primer };
       }
@@ -371,7 +372,14 @@
         const pr = E().primer || "";
         const restated = /^\s*##/.test(text) || /^\s*[^|\n#]{1,40}\|\s*[^|\n#]{1,20}\|/.test(text);
         const carries = /##/.test(text);
-        const got = applyTags((restated ? (/^\s*##/.test(text) ? "" : "##") : carries ? pr : "") + text);
+        let body = (restated ? (/^\s*##/.test(text) ? "" : "##") : carries ? pr : "") + text;
+        // live playtest 19 Dec: the AI answered the primer ("##You|condition|") with " bleeding, limping"
+        // and then carried on with story, never closing the tag: keep that first short line as the answer
+        if (!restated && !carries && pr) {
+          const first = (text.split("\n").find(l => l.trim()) || "").trim();
+          if (first && first.length <= 80 && first.split(/\s+/).length <= 12 && !/[.!?]["\u201D]?$/.test(first) && !/^(you|the|a|an|she|he|they|as|with)\b/i.test(first)) body = pr + first + "##";
+        }
+        const got = applyTags(body);
         E().primer = "";
         if (got) { E().lastUpdate = turn(); E().retryAt = 0; } else E().retryAt = turn() + 2;   // nothing usable: try again in 2 turns
         syncWoundsCard();

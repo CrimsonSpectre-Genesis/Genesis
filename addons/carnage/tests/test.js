@@ -151,6 +151,16 @@ q.Carnage.Output("The fight goes on and on with no tags at all.");
 out = C(q, FIGHT, 6); ok(!/WOUND UPDATE/.test(out), "no update right away after an empty one");
 out = C(q, FIGHT, 7); ok(/WOUND UPDATE/.test(out), "retried two turns later");
 
+// 13b. live playtest case: the AI answers the primer, then writes story without closing the tag
+let lv = world(); setup(lv); C(lv, FIGHT, 1); wake(lv);
+out = C(lv, FIGHT, 5); ok(/##You\|condition\|$/.test(out) && /Example:\n##You\|condition\|bleeding, limping##/.test(out), "update shows an example");
+lv.Carnage.Output(" bleeding, limping\n\nMara swings her sword in a brutal arc, severing an orc's arm at the elbow.");
+ok(/\nYou\nWounds: none\nCondition: bleeding, limping/.test(card(lv, "Carnage Wounds").entry), "first short line kept as the primer's answer");
+out = C(lv, FIGHT, 6); ok(!/WOUND UPDATE/.test(out), "a kept answer counts as a done update");
+let lv2 = world(); setup(lv2); C(lv2, FIGHT, 1); wake(lv2); C(lv2, FIGHT, 5);
+lv2.Carnage.Output("You stagger back as the orc swings again, and Mara shouts your name.");
+ok(/No one is hurt yet/.test(card(lv2, "Carnage Wounds").entry), "a story sentence is never taken as an answer");
+
 // 14. speed with 1,000 character cards
 let s = world(); setup(s); C(s, FIGHT, 1); wake(s);
 for (let i = 0; i < 1000; i++) s.storyCards.push({ title: "Guard " + i, type: "character", keys: "Guard " + i, entry: "Guard " + i + ", 30, a soldier." });
