@@ -1,7 +1,9 @@
 /* =====================================================================
-   VALOR ENGINE : GENESIS 1.2.2  (Genesis Core + Valor Engine; built from Genesis Beta 1.2.2)
+   VALOR ENGINE : GENESIS 1.2.3  (Genesis Core + Valor Engine; built from Genesis Beta 1.2.3)
    Valor Engine: named signature moves, combos and tag-team moves for the player and
    every character, each with its own story card. See the VALOR ENGINE section below.
+   Beta 1.2.3: a stray quote mark the AI leaves at the start or end of a goal,
+   thought or memory is removed (older cards are tidied too).
    Beta 1.2.2: tidier cards on long stories. A Location is only the place's name
    ("The Villa", never a paragraph about it) and matches the place's own card;
    a nickname card ('Nicoletta "Nico" Ferraro') joins the character's main card;
@@ -237,10 +239,26 @@ function placeName(v) {
   if (p.length > 80) p = p.slice(0, 80).replace(/\s+\S*$/, "").trim();
   return p;
 }
+// 1.2.3: a note loses a stray quote mark the AI left at its start or end
+// ('"If Aria's lying, I'll have both their hides' -> 'If Aria's lying, I'll have both their hides');
+// quotes around a phrase inside the note are kept
+function tidyQuotes(v) {
+  let t = (v || "").trim();
+  const Q = /["\u201C\u201D]/;
+  const count = s => (s.match(/["\u201C\u201D]/g) || []).length;
+  for (let i = 0; i < 2; i++) {
+    if (t.length > 1 && Q.test(t[0]) && Q.test(t[t.length - 1]) && count(t) === 2) t = t.slice(1, -1).trim();   // "the whole note"
+    if (count(t) % 2 === 1) {
+      if (Q.test(t[0])) t = t.slice(1).trim();
+      else if (Q.test(t[t.length - 1])) t = t.slice(0, -1).trim();
+    }
+  }
+  return t;
+}
 // a long memory, thought or goal is cut to its first sentence (or about 220 characters)
 function shortNote(v, max) {
   max = max || 220;
-  let t = (v || "").trim();
+  let t = tidyQuotes(v);
   if (t.length <= max) return t;
   const first = t.match(/^.{20,}?[.!?](?=\s|$)/);
   if (first && first[0].length <= max) return first[0].replace(/[.!?]+$/, "").trim();
@@ -2283,7 +2301,7 @@ function autoManager() {
     }
   }
 
-  // 4b) 1.2.2: a Location is only the place's name; long memories, thoughts and goals are shortened
+  // 4b) 1.2.2: a Location is only the place's name; long memories, thoughts and goals are shortened (1.2.3: and lose stray quote marks)
   if (engineOn("character")) {
     for (const c of storyCards) {
       if (!isCharCard(c) || splitCard(c.entry).blocks["[Status]"] === undefined) continue;
@@ -2309,7 +2327,7 @@ function autoManager() {
         m.Memories = short.join("; "); m.Goal = g; m.Thoughts = th;
         sp.blocks["[Mind]"] = writeFields(MIND, m);
         joinCard(c, sp.body, sp.blocks);
-        genesisLog("shortened long notes on " + c.title);
+        genesisLog("tidied notes on " + c.title);
       }
     }
   }

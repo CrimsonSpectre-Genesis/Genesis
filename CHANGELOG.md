@@ -1,5 +1,12 @@
 # Changelog
 
+## Genesis Beta 1.2.3, standalones 1.2.3, Valor 1.2.3 (19 December 2026, not yet published)
+
+- **Stray quote marks removed from Mind notes.** The AI sometimes leaves a quote mark at the start or end of a goal, thought or memory (`Thoughts: "If Aria's lying, I'll have both their hides`). Genesis now drops a lone quote mark at either end, and quotes wrapped around the whole note; quoted phrases inside a note are kept. Older cards are tidied at the next full check.
+- Found in a short live check of Mind Engine : Genesis 1.2.2 (16 December 2026). Nothing else changed.
+- Tests: `beta/tests/test123.js` (14). All earlier Beta, Valor, Ember and World Roulette tests still pass.
+- First used in the private Genesis Beta - Project workbench (19 December 2026).
+
 ## Valor Engine : Genesis 1.2.2 (16 December 2026, published on AI Dungeon)
 
 **Fix (16 December 2026, later the same day):** a move's name inside the title of a song or story ("the Ballad of Dusk and Dawn", "the tale of Dusk and Dawn") no longer counts as a use of the move, and doesn't remind the AI how the move goes. Found while building the Dusk and Dawn scenario.
