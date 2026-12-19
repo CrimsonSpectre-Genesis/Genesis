@@ -1,6 +1,6 @@
 # Changelog
 
-## Carnage Engine 1.0 (19 December 2026, built and tested, not yet published)
+## Carnage Engine 1.0 (19 December 2026, published, rated Mature)
 
 **A new 18+ add-on for graphic violence and destruction**, built like Ember: it needs a Genesis script and does nothing alone; Mature or Unrated scenarios only, and it waits for "Mature rating confirmed: yes".
 - **Not just fights:** battles, monster attacks, magic gone wrong, explosions, collapses and disasters, from one wound to a city levelled (a catastrophe note shows the full scale).
