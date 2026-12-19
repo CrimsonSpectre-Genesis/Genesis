@@ -173,6 +173,14 @@ lv.Carnage.Output("The orcs regroup at the gate and Mara curses. They charge aga
 ok(/Condition: struggling to breathe/.test(card(lv, "Carnage Wounds").entry), "a story-only reply changes nothing");
 out = C(lv, FIGHT, 15); ok(!/WOUND UPDATE/.test(out), "and is retried later, not at once");
 
+// 13c. a name from the update's example, not in the story and with no card, is ignored
+let ex = world(); setup(ex); C(ex, FIGHT, 1); wake(ex); C(ex, FIGHT, 5);
+ex.Carnage.Output("bleeding##\n##Kai|condition|bleeding, limping##\n##Mara Vance|wound+|gash to the thigh, serious##");
+w = card(ex, "Carnage Wounds").entry;
+ok(!/\nKai\n/.test(w) && /Mara Vance\nWounds: gash to the thigh \(serious\)/.test(w), "example name ignored, real character kept");
+ex.Carnage.Input("/carnage Kai | wound+ | cut hand, minor");
+ok(/\nKai\n/.test(card(ex, "Carnage Wounds").entry), "a typed command is trusted");
+
 // 14. speed with 1,000 character cards
 let s = world(); setup(s); C(s, FIGHT, 1); wake(s);
 for (let i = 0; i < 1000; i++) s.storyCards.push({ title: "Guard " + i, type: "character", keys: "Guard " + i, entry: "Guard " + i + ", 30, a soldier." });

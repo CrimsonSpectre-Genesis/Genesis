@@ -410,6 +410,9 @@ const Carnage = (() => {
       if (/^(none|nobody|no one|everyone|the enemies|enemies|soldiers|bandits)$/i.test(t.n)) continue;
       const card = !isYou(t.n) && charCard(t.n);
       if (card && cardLooksMinor(card.entry)) { block(t.n); continue; }
+      // live playtest 19 Dec: the AI copied the example's name ("Kai") onto the card. A name with no story card
+      // must at least appear in the recent story (typed commands are trusted)
+      if (!typed && !isYou(t.n) && !card && !hasName(E().recentText || "", t.n)) { log("Carnage: ignored " + t.n + " (not in the story)"); continue; }
       const none = /^(none|fine|unhurt|healthy|ok|okay|uninjured)$/i.test(t.v);
       if ((t.f === "condition" || t.f === "heal" || t.f === "condition-") && none && !W()[keyOf(card ? card.title : t.n)]) { n++; continue; }   // nothing to clear
       const p = person(card ? card.title : t.n);
@@ -546,6 +549,7 @@ const Carnage = (() => {
       const tail = text.slice(-4000);
       if (/\[TRACKER UPDATE|\[HEART UPDATE/.test(tail)) return { text: text };   // Genesis or Ember is updating this turn
       const recent = text.slice(-CFG.recent);
+      E().recentText = text.slice(-6000);
       const now = text.slice(-CFG.now) + "\n" + (E().typed ? (E().lastTyped || "") : "");
       const violentNow = VIOLENCE.test(now);
       const violentRecent = violentNow || VIOLENCE.test(recent);
