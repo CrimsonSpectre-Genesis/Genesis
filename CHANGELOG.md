@@ -1,5 +1,17 @@
 # Changelog
 
+## Carnage Engine 1.0 (19 December 2026, built and tested, not yet published)
+
+**A new 18+ add-on for graphic violence and destruction**, built like Ember: it needs a Genesis script and does nothing alone; Mature or Unrated scenarios only, and it waits for "Mature rating confirmed: yes".
+- **Not just fights:** battles, monster attacks, magic gone wrong, explosions, collapses and disasters, from one wound to a city levelled (a catastrophe note shows the full scale).
+- **Intensity** (how much): gritty, brutal (default) or graphic (full, vivid gore; Unrated only). **Style** (how it feels): cinematic (default, over-the-top spectacle) or realistic (clinical).
+- **Carnage Wounds card:** wounds (minor, serious, critical, healing, maimed), condition and scars; wounds heal step by step and serious ones leave scars; maimed is permanent; edits are kept.
+- **Hidden wound updates** about every 8 turns while violence is in the story, on a Continue, with ##Name|field|value## tags (so Genesis's @@ and Ember's %% tags never get mixed up). Never on the same turn as a Genesis or Ember update, never right after another hidden turn.
+- **Aftermath** note once the violence stops; **named deaths** "story decides" (default) or "protected"; **torture and interrogation** follow the player's lead; **Valor** moves land at the chosen intensity.
+- **Commands:** `/carnage`, `/carnage intensity | graphic`, `/carnage style | realistic`, `/carnage Mara | wound+ | broken arm, serious`, `heal`, `condition`, `condition-`, `scar+`, `/fade`.
+- **Safeguards:** never sexual violence; under-18 characters get no graphic harm and stay off the Wounds card (Ember's age check, copied in by `tools/build_carnage.py`); a player under 18 switches it off.
+- Tests: `addons/carnage/tests/test.js` (42) and `test-together.js` (Genesis Beta + Ember + Carnage in run order, 8).
+
 ## Genesis Beta 1.2.3, standalones 1.2.3, Valor 1.2.3 (19 December 2026, not yet published)
 
 - **Stray quote marks removed from Mind notes.** The AI sometimes leaves a quote mark at the start or end of a goal, thought or memory (`Thoughts: "If Aria's lying, I'll have both their hides`). Genesis now drops a lone quote mark at either end, and quotes wrapped around the whole note; quoted phrases inside a note are kept. Older cards are tidied at the next full check.
