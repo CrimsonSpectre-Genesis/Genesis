@@ -59,7 +59,7 @@ out = C(x, CALM, 6); ok(!/aftermath/.test(out), "aftermath shown only once");
 
 // 4. hidden update on a Continue, primed with a finished-tag start
 out = C(x, FIGHT, 7);
-ok(/WOUND UPDATE/.test(out) && /##You\|condition\|$/.test(out), "hidden update on a Continue, primed with ##You|condition|");
+ok(/WOUND UPDATE/.test(out) && /##You\|condition\|none##\n##$/.test(out), "hidden update on a Continue, primed with a finished tag and the next one begun");
 let r = x.Carnage.Output("fine##\n##Mara Vance|wound+|deep cut on the left arm, serious##\n##Mara|condition|bleeding##\n##Tom|age|14##\n##Tom|wound+|bruised ribs, minor##\n##bandits|wound+|everything##");
 ok(r.text === ZW, "hidden turn shows nothing");
 let w = card(x, "Carnage Wounds").entry;
@@ -151,15 +151,23 @@ q.Carnage.Output("The fight goes on and on with no tags at all.");
 out = C(q, FIGHT, 6); ok(!/WOUND UPDATE/.test(out), "no update right away after an empty one");
 out = C(q, FIGHT, 7); ok(/WOUND UPDATE/.test(out), "retried two turns later");
 
-// 13b. live playtest case: the AI answers the primer, then writes story without closing the tag
+// 13a. a setting command keeps the rest of the action
+let kc = world(); setup(kc); C(kc, FIGHT, 1); wake(kc);
+r = kc.Carnage.Input("/carnage intensity | graphic You drive your knife up under the orc's jaw.");
+ok(r.text.trim() === "You drive your knife up under the orc's jaw." , "setting command keeps the action");
+C(kc, FIGHT, 2); ok(/Intensity: graphic/.test(card(kc, "Carnage Engine").entry), "and still sets the intensity");
+
+// 13b. live playtest cases: the AI carries on from the begun tag, with or without the ## marks
 let lv = world(); setup(lv); C(lv, FIGHT, 1); wake(lv);
-out = C(lv, FIGHT, 5); ok(/##You\|condition\|$/.test(out) && /Example:\n##You\|condition\|bleeding, limping##/.test(out), "update shows an example");
-lv.Carnage.Output(" bleeding, limping\n\nMara swings her sword in a brutal arc, severing an orc's arm at the elbow.");
-ok(/\nYou\nWounds: none\nCondition: bleeding, limping/.test(card(lv, "Carnage Wounds").entry), "first short line kept as the primer's answer");
-out = C(lv, FIGHT, 6); ok(!/WOUND UPDATE/.test(out), "a kept answer counts as a done update");
-let lv2 = world(); setup(lv2); C(lv2, FIGHT, 1); wake(lv2); C(lv2, FIGHT, 5);
-lv2.Carnage.Output("You stagger back as the orc swings again, and Mara shouts your name.");
-ok(/No one is hurt yet/.test(card(lv2, "Carnage Wounds").entry), "a story sentence is never taken as an answer");
+out = C(lv, FIGHT, 5); ok(/Example:\n##You\|condition\|bleeding, limping##/.test(out), "update shows an example");
+lv.Carnage.Output("Mara Vance|wound+|two fingers severed, maimed\nYou|wound+|cracked ribs, serious\nYou|condition|struggling to breathe\n\nThe orcs regroup at the gate.");
+w = card(lv, "Carnage Wounds").entry;
+ok(/Mara Vance\nWounds: two fingers severed \(maimed\)/.test(w) && /You\nWounds: cracked ribs \(serious\)\nCondition: struggling to breathe/.test(w), "tag lines without ## are read; story after them ignored");
+out = C(lv, FIGHT, 6); ok(!/WOUND UPDATE/.test(out), "a real update counts as done");
+out = C(lv, FIGHT, 14); ok(/##You\|condition\|struggling to breathe##\n##$/.test(out), "the finished primer tag repeats the player's current condition");
+lv.Carnage.Output("The orcs regroup at the gate and Mara curses.");
+ok(/Condition: struggling to breathe/.test(card(lv, "Carnage Wounds").entry), "a story-only reply changes nothing");
+out = C(lv, FIGHT, 15); ok(!/WOUND UPDATE/.test(out), "and is retried later, not at once");
 
 // 14. speed with 1,000 character cards
 let s = world(); setup(s); C(s, FIGHT, 1); wake(s);

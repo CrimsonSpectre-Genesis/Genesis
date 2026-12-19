@@ -160,9 +160,10 @@
     const S = E().S || { lasting: true };
     const tags = [];
     text.replace(TAG, (_, n, f, v) => { tags.push({ n: n.trim(), f: FIELD[lc(f)] || "", v: v.trim() }); return ""; });
-    if (!tags.length) for (const l of text.split("\n")) {   // the AI left out the ## marks
+    for (const l of text.split("\n")) {   // lines the AI wrote without (all of) the ## marks
+      if (/##\s*[^|#\n]+\|[^|#\n]+\|[^#\n]+##/.test(l)) continue;      // already read above
       const m = /^\s*(?:##)?\s*([^|#\n]{1,40}?)\s*\|\s*([^|#\n]{1,20}?)\s*\|\s*([^#\n]+?)\s*(?:##)?\s*$/.exec(l);
-      if (m) tags.push({ n: m[1].trim(), f: FIELD[lc(m[2])] || "", v: m[3].trim() });
+      if (m && FIELD[lc(m[2])]) tags.push({ n: m[1].trim(), f: FIELD[lc(m[2])], v: m[3].trim() });
     }
     for (const t of tags) { if (isYou(t.n)) continue; const c = charCard(t.n); if (c) t.n = c.title; }
     for (const t of tags.filter(t => t.f === "age")) {
@@ -175,6 +176,8 @@
       if (/^(none|nobody|no one|everyone|the enemies|enemies|soldiers|bandits)$/i.test(t.n)) continue;
       const card = !isYou(t.n) && charCard(t.n);
       if (card && cardLooksMinor(card.entry)) { block(t.n); continue; }
+      const none = /^(none|fine|unhurt|healthy|ok|okay|uninjured)$/i.test(t.v);
+      if ((t.f === "condition" || t.f === "heal" || t.f === "condition-") && none && !W()[keyOf(card ? card.title : t.n)]) { n++; continue; }   // nothing to clear
       const p = person(card ? card.title : t.n);
       n++;
       if (t.f === "wound+") { for (const part of t.v.split(/\s*;\s*/)) if (listOf(part).length) addWound(p, part); }
@@ -271,6 +274,13 @@
       E().lastTyped = text;
       let cmd = false;
       if (/\/fade\b/i.test(text)) { E().fadeUntil = turn() + CFG.fade; text = text.replace(/\/fade\b/gi, ""); cmd = true; }
+      // settings take one word, so the rest of the action is kept ("/carnage intensity | graphic You strike...")
+      text = text.replace(/\/carnage\s+(intensity|style)\s*\|\s*([A-Za-z-]+)/gi, (all, a, b) => {
+        if (/^intensity$/i.test(a)) { const v = normIntensity(b); if (v) E().intensitySet = v; }
+        else { const v = normStyle(b); if (v) E().styleSet = v; }
+        cmd = true;
+        return "";
+      });
       const typedTags = [];
       text = text.replace(/\/carnage\s+([^|\n\/]+?)\s*\|\s*([^|\n\/]+?)(?:\s*\|\s*([^\n\/]+?))?\s*(?=\/carnage|\/fade|\n|$)/gi, (all, a, b, c) => {
         if (c === undefined && /^intensity$/i.test(a.trim())) { const v = normIntensity(b); if (v) E().intensitySet = v; }
@@ -309,7 +319,8 @@
 
       // 1) a hidden wound update turn
       const last = E().lastUpdate || 0;
-      const due = violentRecent && t >= (E().retryAt || 0) && (Object.keys(W()).length ? t - last >= CFG.every : t - last >= CFG.firstAfter);
+      const anyone = Object.values(W()).some(p => p.wounds.length || p.condition.length || p.scars.length);
+      const due = violentRecent && t >= (E().retryAt || 0) && (anyone || last ? t - last >= CFG.every : t - last >= CFG.firstAfter);
       const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
       const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
       if (E().force || (due && !E().typed && !afterHidden)) {
@@ -328,7 +339,12 @@
           "Use You for the player. Only named characters, not nameless enemies. Each value is a short phrase of under 12 words. " +
           "Example:\n##You|condition|bleeding, limping##\n##Kai|wound+|deep gash across the thigh, serious##\n" +
           "Only tags, one per line, each closed with ##. Stop after the last tag: no story, no summaries.]\n";
-        E().primer = "##You|condition|";
+        // live playtest 19 Dec: with an open "##You|condition|" the AI answered it and then wrote story.
+        // Like Valor: start with one finished tag (the player's condition as it stands, which changes
+        // nothing), then begin the next tag, so the AI carries on with tags.
+        const me = W().you;
+        E().primerDone = "##You|condition|" + (me && me.condition.length ? me.condition.join(", ") : "none") + "##";
+        E().primer = E().primerDone + "\n##";
         return { text: text.replace(/\s+$/, "") + "\n\n" + task + E().primer };
       }
 
@@ -369,19 +385,12 @@
       E().carnageTurn = false;
       E().typed = false;
       if (mine) {
-        const pr = E().primer || "";
-        const restated = /^\s*##/.test(text) || /^\s*[^|\n#]{1,40}\|\s*[^|\n#]{1,20}\|/.test(text);
-        const carries = /##/.test(text);
-        let body = (restated ? (/^\s*##/.test(text) ? "" : "##") : carries ? pr : "") + text;
-        // live playtest 19 Dec: the AI answered the primer ("##You|condition|") with " bleeding, limping"
-        // and then carried on with story, never closing the tag: keep that first short line as the answer
-        if (!restated && !carries && pr) {
-          const first = (text.split("\n").find(l => l.trim()) || "").trim();
-          if (first && first.length <= 80 && first.split(/\s+/).length <= 12 && !/[.!?]["\u201D]?$/.test(first) && !/^(you|the|a|an|she|he|they|as|with)\b/i.test(first)) body = pr + first + "##";
-        }
-        const got = applyTags(body);
-        E().primer = "";
-        if (got) { E().lastUpdate = turn(); E().retryAt = 0; } else E().retryAt = turn() + 2;   // nothing usable: try again in 2 turns
+        const done = E().primerDone || "";
+        // the reply carries on from "##": "Mara|wound+|gash, serious##" (or restates the ## itself)
+        const body = done + "\n" + (/^\s*##/.test(text) ? "" : "##") + text;
+        const got = applyTags(body) - (done ? 1 : 0);            // the finished primer tag doesn't count
+        E().primer = ""; E().primerDone = "";
+        if (got > 0) { E().lastUpdate = turn(); E().retryAt = 0; } else E().retryAt = turn() + 2;   // nothing usable: try again in 2 turns
         syncWoundsCard();
         settings();
         return { text: ZW };                                 // hidden turn: shows nothing in the story

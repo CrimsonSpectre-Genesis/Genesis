@@ -38,7 +38,7 @@ for (let i = 0; i < 30; i++) {
     const g = /\[TRACKER UPDATE/.test(ctx.slice(-4000)), c = /\[WOUND UPDATE/.test(ctx.slice(-4000));
     if (g) seen.genesis++; if (c) seen.carnage++; if (g && c) seen.both++;
     if (/\[Carnage:/.test(ctx)) seen.notes++;
-    if (c) return "fine##\n##Mara Vance|wound+|gash across the thigh, serious##";
+    if (c) return "Mara Vance|wound+|gash across the thigh, serious##";
     if (g) return "The Gate@@\n@@Mara Vance|mood|fierce@@";
     return "Steel rings out as the raiders press the gate.";
   });
