@@ -1,0 +1,50 @@
+🧬 Genesis Alpha · version 1.0
+
+Everything in Genesis Beta, plus seven engines you switch on when your story needs them: named moves, HP and hunger, time and weather, money, quests, a story-so-far chronicle, and relationship levels. Genesis Core, the base, is always on and keeps every engine's cards in order.
+
+Out of the box it plays like Genesis Beta: Character, World, Mind, Codex, Forge and Mastery are on (13 points). Every Alpha engine starts off, so you choose what your story needs.
+
+What's inside
+Genesis Beta engines (on by default)
+• Character: location, outfit, equipment, injuries, mood, relationships and personality for everyone, plus where you are and who's with you.
+• World: each place's condition, who controls it, recent events and rumors.
+• Mind: other characters' goals, thoughts and memories.
+• Codex: cards for named factions, creatures and lore.
+• Forge: cards for special named weapons, gear, ships and vehicles.
+• Mastery: skills, magic, powers and abilities.
+
+Alpha engines (off by default)
+• Valor: named signature, combo and tag-team moves, each with its own card.
+• Soul: HP, attack, defence and MP, and durability for gear. Wounds cost HP. Vigor switch: hunger, thirst and tiredness for you and your party.
+• Chronicle: a short chapter summary every 40 turns, so the AI remembers what happened long ago.
+• Chrono: time of day, days, seasons and weather on a "Chrono" card. "That evening" or "three days later" in the story moves the clock. Aging switch: an Age line goes up each year.
+• Gold: money for you and your party, counted as it changes hands, and known prices on a "Prices" card.
+• Saga: quest cards with who gave it, the goal, progress and reward. Rewards are paid when a quest is done.
+• Bond and Voice (Character switches): relationship levels from sworn enemy to close ally, and a lasting voice for each character.
+
+Points: how much to switch on
+Each engine shows its points on the "Genesis Engine" card, with a running total. Points show how much an engine adds to every turn. They're only a guide: any mix works, but more engines mean longer cards and each engine updated less often.
+• Free (4K context): up to 16 points. For example, the defaults plus Saga (15).
+• Journey (8K): up to 24 points. For example, the defaults plus Valor, Chrono (with Weather), Gold and Saga (20).
+• Legend and above (16K+): any mix. Everything on is 28.
+Points: Character 3, Mind 3, Chronicle 3; World, Codex, Mastery, Valor, Soul and Saga 2 each; Forge, Chrono and Gold 1 each. Bond, Voice, Vigor and Weather 1 each; Seasons, Aging and Soul's stat switches are free.
+
+Switching engines on (players)
+1. Play your first turn. A "Genesis Engine" card appears in Story Cards.
+2. Open it and change "off" to "on" after any engine or switch you want (for example "Saga Engine (2 points): on").
+3. Keep playing. The points total updates, and the new engine starts at the next update.
+Soul, Vigor and Gold follow you and your party, which the Character Engine tracks, so keep Character on when you use them.
+
+Switching engines on (scenario creators)
+Choose your story's engines before you publish: in your scenario's Story Cards, create a card with the type "settings" and the title "Genesis Engine", and list the engines you want, one per line:
+Character Engine: on
+Saga Engine: on
+Gold Engine: on
+Any engine you leave out keeps its default. Every adventure started from your scenario begins with your setup, and players can still change it.
+Tips: give a quest early with a named giver and a reward; name the money (a starting purse in the player's equipment becomes their Money); let time pass on the page ("The next morning").
+
+Commands
+Every command is on the "Genesis Commands" card: /track to set anything by hand, /update to update the cards now, /check to tidy them, /chronicle to write a chapter, and /move and /valor for moves.
+
+How to install
+Add Genesis Alpha to your scenario (Scripts → + Add Script). Don't add Genesis Beta or the single-engine scripts as well: they're all inside.

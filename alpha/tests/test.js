@@ -13,7 +13,11 @@ function world() {
   vm.runInContext(lib, x);
   x.run = code => vm.runInContext(code, x);
   x.card = t => x.storyCards.find(c => c.title === t);
-  x.setup = () => {
+  // a creator's preset (as a scenario would have): the mix the tests were written for
+  x.preset = () => x.storyCards.push({ title: "Genesis Engine", type: "settings", keys: "Genesis Engine",
+    entry: "Character Engine: on\nWorld Engine: on\nMind Engine: on\nCodex Engine: on\nForge Engine: on\nMastery Engine: off\nValor Engine: on\nSoul Engine: off\nChronicle Engine: on\nChrono Engine: on\nGold Engine: on\nSaga Engine: on\nBond: on\nVoice: on" });
+  x.setup = (noPreset) => {
+    if (!noPreset) x.preset();
     x.storyCards.push({ title: "Current Scene", type: "scene", keys: "Current Scene", entry: "[Scene]\nPlayer: Aria\nLocation: Saltmere\nParty: Kai" });
     x.storyCards.push({ title: "Aria", type: "character", keys: "Aria", entry: "Aria, a sellsword.\n\n[Status]\nLocation: Saltmere\nOutfit: coat\nEquipment: longsword\nInjuries: none\nMood: calm\nRelationships: Kai (trusts him)" });
     x.storyCards.push({ title: "Kai", type: "character", keys: "Kai", entry: "Kai, a smuggler.\nAge: 30\n\n[Status]\nLocation: Saltmere\nOutfit: coat\nEquipment: dagger\nInjuries: none\nMood: tense\nRelationships: Aria (owes her)" });
@@ -44,13 +48,22 @@ function world() {
 
 // ---------- 1) the switches card and points ----------
 {
+  const d = world(); d.setup(true);
+  d.turn("", "The harbour is quiet.", "continue");
+  const dsw = d.card("Genesis Engine").entry;
+  ok(/^Genesis Alpha\n/.test(dsw) && /Genesis Core \(the base\) is always on/.test(dsw), "switches card is Genesis Alpha and names Genesis Core as the base");
+  ok(/Points: 13 of 20 recommended/.test(dsw), "defaults: Genesis Beta's six engines on = 13 points");
+  ok(["Character", "World", "Mind", "Codex", "Forge", "Mastery"].every(e => new RegExp(e + " Engine \\(\\d points?\\): on").test(dsw)), "defaults: all six Beta engines on");
+  ok(["Valor", "Soul", "Chronicle", "Chrono", "Gold", "Saga"].every(e => new RegExp(e + " Engine \\(\\d points?\\): off").test(dsw)) && /Bond \(1 point\): off/.test(dsw) && /Voice \(1 point\): off/.test(dsw), "defaults: every Alpha engine and switch off");
+  ok(!/Over the recommended total/.test(dsw), "defaults: under the total");
+}
+{
   const x = world(); x.setup();
   x.turn("", "The harbour is quiet.", "continue");
   const sw = x.card("Genesis Engine").entry;
-  ok(/^Genesis Alpha\n/.test(sw), "switches card is Genesis Alpha");
   ok(/Points: \d+ of 20 recommended/.test(sw), "points line shown");
   ok(/Character Engine \(3 points\): on/.test(sw) && /Forge Engine \(1 point\): on/.test(sw), "engines show their points");
-  ok(/Soul Engine \(2 points\): off/.test(sw) && /Saga Engine \(2 points\): on/.test(sw), "Alpha engines listed with defaults");
+  ok(/Soul Engine \(2 points\): off/.test(sw) && /Saga Engine \(2 points\): on/.test(sw), "a creator's preset card is read (Saga on, Soul off)");
   ok(/Bond \(1 point\): on - /.test(sw) && /Vigor \(1 point\): off/.test(sw) && /\nHP: on/.test(sw), "extra switches listed (free ones have no points)");
   const used = +sw.match(/Points: (\d+)/)[1];
   // switch Soul on with Vigor and Aging: the total goes up by 2 + 1 + 1
@@ -102,7 +115,7 @@ function world() {
 // ---------- 3) Aging and seasons ----------
 {
   const x = world(); x.setup();
-  x.card("Genesis Engine") || x.turn("", "Quiet.", "continue");
+  x.turn("", "Quiet.", "continue");
   x.card("Genesis Engine").entry = x.card("Genesis Engine").entry.replace("Aging: off", "Aging: on");
   x.update("Saltmere@@\n@@Scene|time|noon@@\n@@Scene|season|winter@@");
   x.turn("> You travel.", "30 days later, spring has turned the fields green.");

@@ -2079,8 +2079,8 @@ const POINTS = { character: 3, world: 2, mind: 3, codex: 2, forge: 1, mastery: 2
   soul: 2, chronicle: 3, chrono: 1, gold: 1, saga: 2 };
 // extra switches: those that add a feature cost 1 point; those that only pick what an engine covers are free
 const ALPHA_PARTS = [
-  { key: "bond",       engine: "character", label: "Bond",       on: true,  points: 1, about: "relationship levels from sworn enemy to close ally, on a Bonds line" },
-  { key: "voice",      engine: "character", label: "Voice",      on: true,  points: 1, about: "a Voice line on each character card, so they always sound the same" },
+  { key: "bond",       engine: "character", label: "Bond",       on: false, points: 1, about: "relationship levels from sworn enemy to close ally, on a Bonds line" },
+  { key: "voice",      engine: "character", label: "Voice",      on: false, points: 1, about: "a Voice line on each character card, so they always sound the same" },
   { key: "hp",         engine: "soul",      label: "HP",         on: true,  points: 0 },
   { key: "attack",     engine: "soul",      label: "Attack",     on: true,  points: 0 },
   { key: "defence",    engine: "soul",      label: "Defence",    on: true,  points: 0 },
@@ -2940,19 +2940,19 @@ const ENGINES = [
     about: "Makes story cards for named factions, creatures and lore, and records new facts about them." },
   { key: "forge",     label: "Forge Engine",     on: true,
     about: "Gives special named equipment, weapons, clothing, ships and vehicles their own cards with owner, condition, abilities and history." },
-  { key: "mastery",   label: "Mastery Engine",   on: false, parts: true,
+  { key: "mastery",   label: "Mastery Engine",   on: true, parts: true,
     about: "Tracks the Skills, Magic, Powers and Abilities of the player and every character: learned, improved or lost as the story goes. Each part has its own switch below." },
-  { key: "valor",     label: "Valor Engine",     on: true,
+  { key: "valor",     label: "Valor Engine",     on: false,
     about: "Named signature moves, combos and tag-team moves for you and every character, each with its own card, so the AI writes them the same way every time. The AI suggests moves it sees on the \"Valor Suggestions\" card; you confirm them. Move suggestions: the AI suggests moves. NPC moves: moves for other characters too, not only yours." },
   { key: "soul",      label: "Soul Engine",      on: false,
     about: "HP, attack, defence and MP for you and every character, and durability for equipment (with Forge on, a special item's condition sets it). Vigor adds hunger, thirst and tiredness for you and your party." },
-  { key: "chronicle", label: "Chronicle Engine", on: true,
+  { key: "chronicle", label: "Chronicle Engine", on: false,
     about: "Sums up each chapter of the story on the \"Chronicle\" card, so the AI remembers what happened long ago." },
-  { key: "chrono",    label: "Chrono Engine",    on: true,
+  { key: "chrono",    label: "Chrono Engine",    on: false,
     about: "Time of day, days passing, seasons and weather, on the \"Chrono\" card. Aging makes an Age line on a card go up each year." },
-  { key: "gold",      label: "Gold Engine",      on: true,
+  { key: "gold",      label: "Gold Engine",      on: false,
     about: "Money on a Money line for you and your party, and known prices on a \"Prices\" card. Money changing hands in the story is counted at once." },
-  { key: "saga",      label: "Saga Engine",      on: true,
+  { key: "saga",      label: "Saga Engine",      on: false,
     about: "Quests and goals: each gets a card with who gave it, the goal, progress, reward and whether it is done." },
 ];
 
@@ -2984,7 +2984,7 @@ function switchCard() {
 function writeSwitchCard(card, S) {
   const used = pointsUsed(S);
   const AP = T().alphaParts || {};
-  let e = "Genesis Alpha\nTurn each engine or switch on or off below, then keep playing. Every command is on the \"Genesis Commands\" card.";
+  let e = "Genesis Alpha\nTurn each engine or switch on or off below, then keep playing. Every command is on the \"Genesis Commands\" card.\nGenesis Core (the base) is always on: it keeps every engine's cards in order.";
   e += "\n\nPoints: " + used + " of " + ALPHA.pointsTotal + " recommended\n(Points show how much each engine adds to every turn. They are only a guide: any mix works.)";
   if (used > ALPHA.pointsTotal) e += "\nOver the recommended total: long stories may slow down.";
   if (storyCards.length > ALPHA.longStory) e += "\nThis story has over " + ALPHA.longStory + " cards. If turns slow down, switch off a few engines.";

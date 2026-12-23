@@ -53,8 +53,8 @@ const POINTS = { character: 3, world: 2, mind: 3, codex: 2, forge: 1, mastery: 2
   soul: 2, chronicle: 3, chrono: 1, gold: 1, saga: 2 };
 // extra switches: those that add a feature cost 1 point; those that only pick what an engine covers are free
 const ALPHA_PARTS = [
-  { key: "bond",       engine: "character", label: "Bond",       on: true,  points: 1, about: "relationship levels from sworn enemy to close ally, on a Bonds line" },
-  { key: "voice",      engine: "character", label: "Voice",      on: true,  points: 1, about: "a Voice line on each character card, so they always sound the same" },
+  { key: "bond",       engine: "character", label: "Bond",       on: false, points: 1, about: "relationship levels from sworn enemy to close ally, on a Bonds line" },
+  { key: "voice",      engine: "character", label: "Voice",      on: false, points: 1, about: "a Voice line on each character card, so they always sound the same" },
   { key: "hp",         engine: "soul",      label: "HP",         on: true,  points: 0 },
   { key: "attack",     engine: "soul",      label: "Attack",     on: true,  points: 0 },
   { key: "defence",    engine: "soul",      label: "Defence",    on: true,  points: 0 },

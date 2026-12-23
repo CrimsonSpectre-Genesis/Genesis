@@ -32,6 +32,7 @@ rep(re.search(r"   GENESIS BETA [^\n]*\n", beta).group(0),
     "   \"Genesis Engine\" card: a guide to how much it adds to every turn, never enforced.\n" % (ALPHA_VERSION, ver),
     "header")
 box["s"] = add_valor(box["s"], valor)
+rep('  { key: "valor",     label: "Valor Engine",     on: true,', '  { key: "valor",     label: "Valor Engine",     on: false,', "valor off")
 
 # ---- the engines, after Valor and before the switches ----
 rep("/* ======================= GENESIS ENGINE SWITCHES ======================= */",
@@ -68,6 +69,8 @@ rep('  if (traits.personality) body += (body ? "\\n" : "") + "Personality: " + t
     '  if (traits.personality) body += (body ? "\\n" : "") + "Personality: " + traits.personality;\n'
     '  if (traits.voice) body += (body ? "\\n" : "") + "Voice: " + traits.voice;\n', "voice line")
 
+# ---- defaults: Genesis Beta's six engines on, every Alpha engine and switch off (decided 23 Dec 2026) ----
+rep('  { key: "mastery",   label: "Mastery Engine",   on: false, parts: true,', '  { key: "mastery",   label: "Mastery Engine",   on: true, parts: true,', "mastery on")
 # ---- switches card: engines, extra switches and points ----
 rep('  const m = (entry || "").match(new RegExp("^\\\\s*>?\\\\s*" + label + "\\\\s*:\\\\s*(\\\\w+)", "mi"));',
     '  const m = (entry || "").match(new RegExp("^\\\\s*>?\\\\s*" + label + "(?:\\\\s*\\\\([^)\\\\n]*\\\\))?\\\\s*:\\\\s*(\\\\w+)", "mi"));', "readOnOff points")
@@ -75,19 +78,19 @@ rep('NPC moves: moves for other characters too, not only yours." },\n];',
     'NPC moves: moves for other characters too, not only yours." },\n'
     '  { key: "soul",      label: "Soul Engine",      on: false,\n'
     '    about: "HP, attack, defence and MP for you and every character, and durability for equipment (with Forge on, a special item\'s condition sets it). Vigor adds hunger, thirst and tiredness for you and your party." },\n'
-    '  { key: "chronicle", label: "Chronicle Engine", on: true,\n'
+    '  { key: "chronicle", label: "Chronicle Engine", on: false,\n'
     '    about: "Sums up each chapter of the story on the \\"Chronicle\\" card, so the AI remembers what happened long ago." },\n'
-    '  { key: "chrono",    label: "Chrono Engine",    on: true,\n'
+    '  { key: "chrono",    label: "Chrono Engine",    on: false,\n'
     '    about: "Time of day, days passing, seasons and weather, on the \\"Chrono\\" card. Aging makes an Age line on a card go up each year." },\n'
-    '  { key: "gold",      label: "Gold Engine",      on: true,\n'
+    '  { key: "gold",      label: "Gold Engine",      on: false,\n'
     '    about: "Money on a Money line for you and your party, and known prices on a \\"Prices\\" card. Money changing hands in the story is counted at once." },\n'
-    '  { key: "saga",      label: "Saga Engine",      on: true,\n'
+    '  { key: "saga",      label: "Saga Engine",      on: false,\n'
     '    about: "Quests and goals: each gets a card with who gave it, the goal, progress, reward and whether it is done." },\n];', "engines list")
 old_writer = box["s"][box["s"].index("function writeSwitchCard(card, S) {"):box["s"].index("function ScriptSwitches() {")]
 rep(old_writer, r'''function writeSwitchCard(card, S) {
   const used = pointsUsed(S);
   const AP = T().alphaParts || {};
-  let e = "Genesis Alpha\nTurn each engine or switch on or off below, then keep playing. Every command is on the \"Genesis Commands\" card.";
+  let e = "Genesis Alpha\nTurn each engine or switch on or off below, then keep playing. Every command is on the \"Genesis Commands\" card.\nGenesis Core (the base) is always on: it keeps every engine's cards in order.";
   e += "\n\nPoints: " + used + " of " + ALPHA.pointsTotal + " recommended\n(Points show how much each engine adds to every turn. They are only a guide: any mix works.)";
   if (used > ALPHA.pointsTotal) e += "\nOver the recommended total: long stories may slow down.";
   if (storyCards.length > ALPHA.longStory) e += "\nThis story has over " + ALPHA.longStory + " cards. If turns slow down, switch off a few engines.";
