@@ -7,6 +7,7 @@
 - **Carnage and Nightmare share one hidden update turn**: the mind update rides along with the wound update. Nightmare takes a turn of its own only when Carnage is asleep or long overdue.
 - **For a scenario's own script:** `state.darkEdition.hiddenTurn` marks a hidden update turn; `state.darkEdition.mayDie = ["Name"]` lets named characters die while Named deaths is "protected".
 - **Fix (playtest):** a death no longer makes villains or "The ..." cards grieve. Nightmare looked for mourners in the whole AI context (card text included) and matched "The" in titles like "The Ember Twins"; it now reads only the last story turns and uses the first real name ("Ember"). Carnage gets the same "The ..." fix for picking who a wound belongs to (repo only; the published Carnage 1.0 is unchanged).
+- **`state.darkEdition.pause = true`** (for a scenario's own script, e.g. once its story has ended) stops every hidden update turn and passes the text through untouched. Found in The Ashen War playtest: Retry of the final turn landed on a hidden turn and showed a blank.
 - The Valor additions now live in `tools/valor_patch.py`, shared by `build_valor.py` and `build_dark.py` (the Valor build is unchanged).
 
 ## Nightmare Engine 1.0 (23 December 2026, built and live-tested, not published)

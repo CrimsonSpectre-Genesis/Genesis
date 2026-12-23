@@ -111,7 +111,14 @@ HOOKS = {
     "output": ("TrackerOutput", "Nightmare.Output", "Carnage.Output"),
 }
 for hook, fns in HOOKS.items():
-    pre = ""
+    # a scenario's own script can pause Dark Edition (e.g. once its story has ended): no hidden turns, no notes
+    pre = ("  if (state.darkEdition && state.darkEdition.pause) {\n"
+           "    if (state.autoTracker) state.autoTracker.trackerTurn = false;\n"
+           "    if (state.carnage) state.carnage.carnageTurn = false;\n"
+           "    if (state.nightmare) state.nightmare.nightmareTurn = false;\n"
+           "    state.darkEdition.hiddenTurn = false;\n"
+           "    return { text };\n"
+           "  }\n")
     post = ""
     if hook == "context":
         post = ("  // one flag for a scenario's own script: is this a hidden update turn?\n"

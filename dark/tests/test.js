@@ -136,5 +136,16 @@ for (let i = 0; i < 10; i++) turn(x, i % 2 ? null : "> You fight.", () => "Soldi
 const ms = (Date.now() - t0) / 10;
 ok(ms < 400, "speed with 1,000 cards: " + ms.toFixed(0) + " ms a turn (AI Dungeon allows 2,000 ms per hook)");
 
+// state.darkEdition.pause: a scenario's ended story gets no hidden turns (Ashen War playtest, 23 Dec)
+{
+  const x = world(); setup(x); turn(x, "> You look around.", () => "The gate is quiet."); confirm(x);
+  let hidden = 0;
+  for (let i = 0; i < 30; i++) { const r = turn(x, i % 3 === 0 ? "> You strike the raider with your knife." : null, ctx => "Steel rings out as the raiders press the gate."); if (r.flag) hidden++; }
+  ok(hidden > 0, "hidden turns happen normally (" + hidden + ")");
+  x.state.darkEdition.pause = true;
+  let paused = 0, changed = 0;
+  for (let i = 0; i < 30; i++) { const r = turn(x, i % 3 === 0 ? "> You strike the raider with your knife." : null, ctx => "THE END"); if (r.flag || /\[(WOUND|MIND|TRACKER) UPDATE/.test(r.ctx)) paused++; if (r.out !== "THE END") changed++; }
+  ok(paused === 0 && changed === 0, "paused: no hidden turns, the text passes through untouched");
+}
 console.log(fails ? fails + " FAILED" : "all " + n + " passed");
 process.exit(fails ? 1 : 0);
