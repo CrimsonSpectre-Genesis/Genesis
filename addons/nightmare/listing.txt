@@ -1,0 +1,40 @@
+🌑 Nightmare Engine: a horror and dread add-on for Genesis (18+) · version 1.0
+
+Nightmare makes fear land. It writes dread with rhythm: tension builds, peaks in a scare or a breaking moment, then gives the story room to breathe. It keeps track of how everyone is holding up, what they fear, who haunts them and how they cope, so grief and trauma stay with the characters instead of vanishing after one scene.
+
+It works for war stories (the weight of losing friends), haunted houses, curses, monsters and slow-burn psychological horror alike.
+
+Requires Genesis: works with Genesis Beta or any Genesis standalone, and alongside Ember and Carnage. On its own, Nightmare does nothing.
+For Mature or Unrated scenarios only, and for players 18+.
+
+What you get
+• Intensity: unsettling (quiet wrongness and tension, little shown), disturbing (psychological horror at full strength; the default) or extreme (graphic body horror and psychological torment; Unrated scenarios only).
+• Focus: psychological (war, grief, guilt, what happens to people), supernatural (a threat with rules: an entity, a haunting, a curse, a killer; it gets its own card) or both.
+• A "Nightmare Minds" card: each character's state (steady, shaken, fraying, breaking, broken), fears, who haunts them and how they cope. You can edit it, and Nightmare keeps your changes.
+• The dread meter: fear rises and falls in waves, so a story never sits at one note.
+• Grief: when someone the characters knew dies, those who were there are haunted by it.
+• Dreams: now and then, at night or at rest, a nightmare: the dead come back, the worst moment replays.
+• Hidden updates on a Continue, or type /nightmare to update now. With Carnage, wounds and minds share one update.
+
+Commands (type in any mode)
+/nightmare → update the minds now (press Continue after)
+/nightmare intensity | disturbing → unsettling, disturbing or extreme
+/nightmare focus | supernatural → psychological, supernatural or both
+/nightmare dread | up → up, down or calm
+/nightmare Mara | fear+ | fire
+/nightmare Mara | state | fraying
+/nightmare Mara | haunted+ | Pip
+/fade → tone the fear down for the next few turns
+
+Always-on safeguards
+• Characters who are, or seem, under 18 are never put through horror and stay off the Minds card. If your own character seems under 18, Nightmare stays off.
+• No sexual threat.
+• Self-harm and suicide are never shown or suggested.
+• /fade is always there if a scene goes further than you want.
+
+How to install
+1. Add a Genesis script to your scenario (Scripts → + Add Script).
+2. Add Nightmare Engine the same way, below Genesis (and below Ember and Carnage, if you use them) in the run order.
+3. In your story, open the "Nightmare Engine" card and set "Nightmare Engine: on" and "Mature rating confirmed: yes". Intensity, Focus, Dread meter and Dreams are set on the same card.
+
+Want it all in one script? Genesis Beta: Dark Edition bundles Genesis Beta, Valor, Carnage and Nightmare, with one settings card.

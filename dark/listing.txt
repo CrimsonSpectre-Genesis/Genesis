@@ -1,0 +1,34 @@
+⚔️ Genesis Beta: Dark Edition · version 1.2.3 (18+)
+
+Four engines in one script, for dark stories: Genesis Beta tracks your world, Valor gives everyone named signature moves, Carnage makes violence carry weight, and Nightmare brings dread, fear and grief. One settings card, one commands card, and no run order to get right.
+
+For Mature or Unrated scenarios only, and for players 18+. Don't add Genesis Beta, Valor, Carnage or Nightmare separately: they're all inside.
+
+What's inside
+• Genesis Beta 1.2.3: Character, World, Mind, Codex and Forge engines keep cards on every character, place and item up to date (Mastery is off by default).
+• Valor: named signature, combo and tag-team moves for the player and every character, each with its own card. Moves can grow stronger as the story goes on.
+• Carnage: brutal, cinematic violence by default; a "Carnage Wounds" card with wounds, condition and scars; aftermath; named deaths protected or left to the story.
+• Nightmare: disturbing dread by default; a "Nightmare Minds" card with each character's state, fears, who haunts them and how they cope; grief when someone dies; nightmares at rest.
+• Carnage and Nightmare share one hidden update, so the story is interrupted less.
+
+Settings
+Everything is on the "Dark Edition Settings" card: each Genesis engine, Valor's move suggestions, "Mature rating confirmed", Carnage's intensity and style, lasting wounds, aftermath, named deaths, and Nightmare's intensity, focus, dread meter and dreams. Change a value after its colon and keep playing. Carnage and Nightmare stay asleep until "Mature rating confirmed: yes".
+
+Graphic gore (Carnage) and extreme horror (Nightmare) are for Unrated scenarios only.
+
+Commands
+Every command is on the "Dark Edition Commands" card: /track for Genesis cards, /move and /valor for moves, /carnage for wounds, /nightmare for minds, and /fade to tone things down for a few turns.
+
+Always-on safeguards
+• Characters who are, or seem, under 18 never get graphic harm or horror. If your own character seems under 18, Carnage and Nightmare stay off.
+• No sexual violence or sexual threat. Self-harm and suicide are never shown or suggested.
+• /fade is always there if a scene goes further than you want.
+
+For scenario creators
+A scenario's own script can tell Dark Edition who may die at this point of the story (while named deaths are protected), and to stay out of an ending turn.
+
+How to install
+1. Add Genesis Beta: Dark Edition to your scenario (Scripts → + Add Script).
+2. In your story, open the "Dark Edition Settings" card and set "Mature rating confirmed: yes".
+
+See it in action: The Ballad of Dusk and Dawn: The Ashen War.
