@@ -1,5 +1,10 @@
 # Changelog
 
+## Carnage Engine 1.0.1 (23 December 2026)
+
+- Cards whose names start with "The" ("The Ember Twins", "The Pyre Knight") are matched by their real name, never by "The", so wounds land on the right character.
+- A scenario's own script can ask Carnage to stand aside with an invisible marker in the text (`\u2063de:pause\u2063`): no hidden update turn, the text untouched. For endings and Retry of them (AI Dungeon gives every script its own state, so it can't be a `state` flag). Markers are always stripped.
+
 ## Genesis Beta: Dark Edition 1.2.3 (23 December 2026, built, not published)
 
 **One script for dark stories:** Genesis Beta 1.2.3 (Character, World, Mind, Codex, Forge, Mastery) + Valor + Carnage 1.0 + Nightmare 1.0 under one Genesis Core. No Ember. Built by `tools/build_dark.py` into `dark/`; 42 tests in `dark/tests`.

@@ -1,4 +1,4 @@
-🩸 Carnage Engine: a violence and destruction add-on for Genesis (18+) · version 1.0
+🩸 Carnage Engine: a violence and destruction add-on for Genesis (18+) · version 1.0.1
 
 Carnage makes violence in your story carry weight. Fights, ambushes, executions, explosions, a spell that backfires and levels a city: Carnage tells the AI how hard to hit, keeps track of who got hurt, and makes sure the story remembers. Wounds slow people down, serious ones leave scars, and when the violence ends, the story shows what it left behind.
 

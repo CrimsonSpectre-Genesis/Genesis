@@ -1,6 +1,6 @@
 /* =====================================================================
    GENESIS BETA: DARK EDITION 1.2.3  (Genesis Core + Character, World, Mind, Codex, Forge, Mastery and
-   Valor Engines, with Carnage 1.0 and Nightmare 1.0 built in; from Genesis Beta 1.2.3)
+   Valor Engines, with Carnage 1.0.1 and Nightmare 1.0 built in; from Genesis Beta 1.2.3)
    Dark Edition: one script for dark stories. Valor's named moves, Carnage's violence and wounds,
    Nightmare's dread, fear and grief. Every switch is on the "Dark Edition Settings" card and
    every command on the "Dark Edition Commands" card.
@@ -2730,7 +2730,7 @@ function TrackerOutput(text) {
 }
 
 /* ==================================================================
-   CARNAGE ENGINE 1.0  -  a Genesis support script (add-on)
+   CARNAGE ENGINE 1.0.1  -  a Genesis support script (add-on)
    Graphic violence and destruction, for scenarios rated Mature or
    Unrated only. Not just fights: battles, brawls, monster attacks,
    magic gone wrong, explosions, collapses and disasters, from a single
@@ -3248,7 +3248,15 @@ const Carnage = (() => {
 
   /* ---------------- hooks ---------------- */
   const onlyCommands = t => /^\s*(>\s*you(\s+say)?)?[\s"\u201C\u201D.,]*$/i.test(t);
+  // a scenario's own script can ask Carnage to stand aside (AI Dungeon gives each script its own state, so it says so in the text):
+  // "\u2063de:pause\u2063" = no hidden update turn and the text untouched (an ending, or a Retry of it). Markers are always stripped.
+  function marks(text) {
+    const f = [];
+    const t = String(text == null ? "" : text).replace(/\u2063de:([^\u2063]*)\u2063\n?/g, (m, x) => { f.push(x); return ""; });
+    return { text: t, pause: f.includes("pause") };
+  }
   function Input(text) {
+    text = marks(text).text;
     try {
       E().typed = true;
       E().lastTyped = text;
@@ -3282,6 +3290,10 @@ const Carnage = (() => {
   }
 
   function Context(text) {
+    const mk = marks(text);
+    text = mk.text;
+    E().paused = mk.pause;
+    if (mk.pause) { E().carnageTurn = false; return { text: text }; }
     try {
       const { S, awake } = settings();
       E().carnageTurn = false;
@@ -3376,6 +3388,9 @@ const Carnage = (() => {
   }
 
   function Output(text) {
+    const mk = marks(text);
+    text = mk.text;
+    if (mk.pause || E().paused) { E().carnageTurn = false; E().paused = false; E().typed = false; return { text: text }; }
     const original = text;
     try {
       const mine = !!E().carnageTurn;

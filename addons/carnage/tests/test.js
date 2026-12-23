@@ -193,5 +193,20 @@ for (let i = 0; i < 20; i++) {
 }
 ok(worst < 150, "fast with 1,000 cards (slowest turn " + worst.toFixed(1) + " ms)");
 
+// 1.0.1: a scenario's pause marker (an ending or its Retry): no hidden turn, text untouched, marker stripped; and "The ..." cards
+{
+  const x = world(); setup(x); x.Carnage.Input("> hi"); C(x, CALM, 1); wake(x);
+  let hidden = 0;
+  for (let t = 2; t < 40; t++) { const c = C(x, FIGHT, t); if (x.state.carnage.carnageTurn) hidden++; x.Carnage.Output("Steel rings."); }
+  ok(hidden > 0, "hidden wound turns happen normally (" + hidden + ")");
+  let bad = 0;
+  for (let t = 40; t < 80; t++) {
+    const c = C(x, "\u2063de:pause\u2063\n" + FIGHT, t);
+    if (x.state.carnage.carnageTurn || /\u2063|\[WOUND UPDATE|\[Carnage:/.test(c)) bad++;
+    const o = x.Carnage.Output("\u2063de:pause\u2063\n\n\nTHE END").text;
+    if (o !== "\n\nTHE END") bad++;
+  }
+  ok(bad === 0, "paused: no hidden turn, no notes, text untouched, marker stripped (" + bad + ")");
+}
 console.log(fails ? fails + " FAILED" : "ALL PASS");
 process.exit(fails ? 1 : 0);

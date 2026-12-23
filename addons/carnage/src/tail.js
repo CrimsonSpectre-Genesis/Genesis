@@ -271,7 +271,15 @@
 
   /* ---------------- hooks ---------------- */
   const onlyCommands = t => /^\s*(>\s*you(\s+say)?)?[\s"\u201C\u201D.,]*$/i.test(t);
+  // a scenario's own script can ask Carnage to stand aside (AI Dungeon gives each script its own state, so it says so in the text):
+  // "\u2063de:pause\u2063" = no hidden update turn and the text untouched (an ending, or a Retry of it). Markers are always stripped.
+  function marks(text) {
+    const f = [];
+    const t = String(text == null ? "" : text).replace(/\u2063de:([^\u2063]*)\u2063\n?/g, (m, x) => { f.push(x); return ""; });
+    return { text: t, pause: f.includes("pause") };
+  }
   function Input(text) {
+    text = marks(text).text;
     try {
       E().typed = true;
       E().lastTyped = text;
@@ -305,6 +313,10 @@
   }
 
   function Context(text) {
+    const mk = marks(text);
+    text = mk.text;
+    E().paused = mk.pause;
+    if (mk.pause) { E().carnageTurn = false; return { text: text }; }
     try {
       const { S, awake } = settings();
       E().carnageTurn = false;
@@ -396,6 +408,9 @@
   }
 
   function Output(text) {
+    const mk = marks(text);
+    text = mk.text;
+    if (mk.pause || E().paused) { E().carnageTurn = false; E().paused = false; E().typed = false; return { text: text }; }
     const original = text;
     try {
       const mine = !!E().carnageTurn;
