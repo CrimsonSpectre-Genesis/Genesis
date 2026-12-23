@@ -82,8 +82,13 @@ const Nightmare = (() => {
     focus: "both"
   };
 
+  // DARK: true when built into Genesis Beta: Dark Edition (tools/build_dark.py). Then the settings
+  // live on the shared "Dark Edition Settings" card, and the mind update shares Carnage's hidden turn.
+  const DARK = false;
   const GEAR = "\u2699";
-  const SWITCH = { title: "Nightmare Engine", type: "settings", keys: GEAR + "nightmare-switch" + GEAR };
+  const SWITCH = DARK ? { title: "Dark Edition Settings", type: "settings", keys: GEAR + "script-switches" + GEAR }
+                      : { title: "Nightmare Engine", type: "settings", keys: GEAR + "nightmare-switch" + GEAR };
+  const L = DARK ? { intensity: "Nightmare intensity", focus: "Nightmare focus" } : { intensity: "Intensity", focus: "Focus" };
   const MINDS = { title: "Nightmare Minds", type: "settings", keys: GEAR + "nightmare-minds" + GEAR };
   const GENESIS_KEYS = [GEAR + "script-switches" + GEAR, GEAR + "genesis-log" + GEAR];
   const CHAR_TYPES = ["character", "npc", "companion"];

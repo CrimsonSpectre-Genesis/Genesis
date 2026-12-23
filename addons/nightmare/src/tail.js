@@ -2,7 +2,20 @@
   const normIntensity = v => { const s = lc(v); return /unsett|mild|low|soft|quiet|subtle/.test(s) ? "unsettling" : /extreme|graph|gore|max|full|unrated/.test(s) ? "extreme" : /disturb|medium|heavy|strong/.test(s) ? "disturbing" : ""; };
   const normFocus = v => { const s = lc(v); return /both|mix|all/.test(s) ? "both" : /psych|human|war|grief|mind/.test(s) ? "psychological" : /super|ghost|entity|monster|curse|haunt|paranormal|killer|threat/.test(s) ? "supernatural" : ""; };
 
+  // Dark Edition: only Nightmare's own lines on the shared card change
+  function setLine(entry, label, value) {
+    const re = new RegExp("^(\\s*" + esc(label) + "\\s*:)[^\\n]*$", "mi");
+    return re.test(entry) ? entry.replace(re, "$1 " + value) : entry;
+  }
   function writeSwitch(card, S, status) {
+    if (DARK) {
+      let e = card.entry || "";
+      e = setLine(e, L.intensity, S.intensity);
+      e = setLine(e, L.focus, S.focus);
+      e = setLine(e, "Nightmare status", status);
+      if (card.entry !== e) card.entry = e;
+      return;
+    }
     const e =
       "Nightmare Engine\nA Genesis add-on for horror: dread that builds and breaks, fears and breaking points, grief, guilt and nightmares. Needs a Genesis script. For Mature or Unrated scenarios only.\n\n" +
       "Nightmare Engine: " + (S.on ? "on" : "off") + "\nWrites fear with rhythm and weight, and keeps track of how everyone is holding up.\n\n" +
@@ -284,12 +297,12 @@
     const entry = card ? card.entry : "";
     const pick = (label, norm, def) => { const m = new RegExp("^\\s*" + label + "\\s*:\\s*([^\\n]+)$", "mi").exec(entry); return (m && norm(m[1])) || def; };
     const S = {
-      on: readOnOff(entry, "Nightmare Engine", false),
+      on: readOnOff(entry, "Nightmare Engine", DARK),
       mature: readOnOff(entry, "Mature rating confirmed", false),
       dread: readOnOff(entry, "Dread meter", true),
       dreams: readOnOff(entry, "Dreams", true),
-      intensity: pick("Intensity", normIntensity, CFG.intensity),
-      focus: pick("Focus", normFocus, CFG.focus)
+      intensity: pick(L.intensity, normIntensity, CFG.intensity),
+      focus: pick(L.focus, normFocus, CFG.focus)
     };
     if (E().intensitySet) { S.intensity = E().intensitySet; E().intensitySet = ""; }
     if (E().focusSet) { S.focus = E().focusSet; E().focusSet = ""; }
@@ -308,7 +321,7 @@
       "/nightmare dread | up - up, down or calm",
       "/nightmare Mara | fear+ | fire   /nightmare Mara | state | fraying   /nightmare Mara | haunted+ | Pip",
       "/fade - tone the fear down for the next few turns",
-      "Settings (on, Mature rating, Intensity, Focus, Dread meter, Dreams) are on the \"Nightmare Engine\" card." ] };
+      "Settings (on, Mature rating, Intensity, Focus, Dread meter, Dreams) are on the \"" + SWITCH.title + "\" card." ] };
     return { S: S, awake: st.awake };
   }
 
@@ -351,6 +364,19 @@
       syncMindsCard();
       const t = turn();
       const tail = text.slice(-4000);
+      E().mergedTurn = false;
+      // Dark Edition: when Carnage takes its wound update, the mind update rides along in the same hidden turn
+      const cp = (state.carnage && state.carnage.carnageTurn && state.carnage.primer) || "";
+      if (DARK && cp && /\[WOUND UPDATE/.test(tail) && text.endsWith(cp)) {
+        E().recentText = text.slice(-6000);
+        E().mergedTurn = true;
+        const known = Object.values(M()).filter(matters).slice(0, 4).map(mindText).join(" / ");
+        const task = (known ? "[Nightmare notes so far: " + known + "]\n" : "") +
+          "[MIND UPDATE as well: after the wound tags, add one line per named character whose fear, state or grief changed, in the format ~~Name|field|value~~. " +
+          "Fields: NAME|state|steady, shaken, fraying, breaking or broken; NAME|fear+|A FEAR; NAME|haunted+|SOMEONE DEAD THEY CAN'T LET GO OF; NAME|copes|HOW THEY COPE. " +
+          "Example: ~~Mara|state|fraying~~ ~~Mara|haunted+|Pip~~]\n";
+        return { text: text.slice(0, text.length - cp.length) + task + cp };
+      }
       if (/\[TRACKER UPDATE|\[HEART UPDATE|\[WOUND UPDATE/.test(tail)) return { text: text };   // another script's hidden turn
       const recent = text.slice(-CFG.recent);
       E().recentText = text.slice(-6000);
@@ -381,7 +407,10 @@
       // 1) a hidden mind update turn
       const last = E().lastUpdate || 0;
       const anyone = Object.values(M()).some(matters);
-      const due = fearRecent && t >= (E().retryAt || 0) && (anyone || last ? t - last >= CFG.every : t - last >= CFG.firstAfter);
+      // Dark Edition: Nightmare rides along with Carnage's update; it takes a turn of its own only when Carnage is asleep or long overdue
+      const carnageAwake = !!(state.carnage && state.carnage.S && state.carnage.S.on && state.carnage.S.mature);
+      const gap = DARK && carnageAwake ? CFG.every * 3 : CFG.every;
+      const due = fearRecent && t >= (E().retryAt || 0) && (anyone || last ? t - last >= gap : t - last >= (DARK && carnageAwake ? gap : CFG.firstAfter));
       const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
       const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
       if (E().force || (due && !E().typed && !afterHidden)) {
@@ -461,6 +490,13 @@
       const mine = !!E().nightmareTurn;
       E().nightmareTurn = false;
       E().typed = false;
+      if (E().mergedTurn) {                    // Dark Edition: our tags ride in Carnage's update; Carnage hides the turn
+        E().mergedTurn = false;
+        const got = applyTags(text.split("\n").filter(l => /~~/.test(l)).join("\n"));
+        if (got > 0) { E().lastUpdate = turn(); E().retryAt = 0; }
+        syncMindsCard();
+        return { text: text.split("\n").filter(l => !/~~/.test(l)).join("\n").replace(TAG, "") };
+      }
       if (mine) {
         const done = E().primerDone || "";
         const open = E().primerOpen || "~~";
@@ -478,7 +514,7 @@
         settings();
         return { text: ZW };
       }
-      if (/@@[^@\n|]+\|[^@\n|]+\|[^@\n]+@@|##[^#\n|]+\|[^#\n|]+\|[^#\n]+##/.test(text)) E().orderWarning = true;
+      if (!DARK && /@@[^@\n|]+\|[^@\n|]+\|[^@\n]+@@|##[^#\n|]+\|[^#\n|]+\|[^#\n]+##/.test(text)) E().orderWarning = true;
       else if (/\S/.test(text.replace(ZW, ""))) E().orderWarning = false;
       text = text.replace(TAG, "").replace(/~~[^~\n]*$/, "");
       const S = E().S;

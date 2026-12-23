@@ -1,5 +1,20 @@
 # Changelog
 
+## Genesis Beta: Dark Edition 1.2.3 (23 December 2026, built, not published)
+
+**One script for dark stories:** Genesis Beta 1.2.3 (Character, World, Mind, Codex, Forge, Mastery) + Valor + Carnage 1.0 + Nightmare 1.0 under one Genesis Core. No Ember. Built by `tools/build_dark.py` into `dark/`; 42 tests in `dark/tests`.
+- **One "Dark Edition Settings" card** for every switch (Genesis engines, Valor, the shared Mature confirmation, Carnage, Nightmare), and **one "Dark Edition Commands" card**.
+- **Carnage and Nightmare share one hidden update turn**: the mind update rides along with the wound update. Nightmare takes a turn of its own only when Carnage is asleep or long overdue.
+- **For a scenario's own script:** `state.darkEdition.hiddenTurn` marks a hidden update turn; `state.darkEdition.mayDie = ["Name"]` lets named characters die while Named deaths is "protected".
+- The Valor additions now live in `tools/valor_patch.py`, shared by `build_valor.py` and `build_dark.py` (the Valor build is unchanged).
+
+## Nightmare Engine 1.0 (23 December 2026, built and live-tested, not published)
+
+**A new 18+ horror add-on**, built like Carnage: it needs a Genesis script; Mature or Unrated scenarios only.
+- **Intensity** unsettling, disturbing (default) or extreme (Unrated only); **Focus** psychological, supernatural or both.
+- **Dread meter** that builds, peaks and gives a breather; **Nightmare Minds card** (state, fears, haunted by, copes by); **grief** when a named character dies; **dreams** at night or at rest; **threat cards** with rules, signs and spread (supernatural focus).
+- Hidden mind updates with ~~Name|field|value~~ tags. Safeguards: never sexual threat; under-18 characters are never the subject of horror detail; self-harm and suicide are never shown or offered; `/fade`.
+
 ## Carnage Engine 1.0 (19 December 2026, published, rated Mature)
 
 **A new 18+ add-on for graphic violence and destruction**, built like Ember: it needs a Genesis script and does nothing alone; Mature or Unrated scenarios only, and it waits for "Mature rating confirmed: yes".
