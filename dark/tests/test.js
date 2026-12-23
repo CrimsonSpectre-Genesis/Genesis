@@ -107,8 +107,7 @@ confirm(x);
 const c4 = card(x, "Dark Edition Settings"); c4.entry = c4.entry.replace("Named deaths: story decides", "Named deaths: protected");
 let r = turn(x, "> You fight beside Pip.", () => "x", STORY + " Pip Callan fights at your side.");
 ok(/never killed unless the player clearly chooses it/.test(r.ctx) && !/except Pip/.test(r.ctx), "protected: no one may die");
-x.state.darkEdition.mayDie = ["Pip Callan"];
-r = turn(x, "> You fight beside Pip.", () => "x", STORY + " Pip Callan fights at your side.");
+r = turn(x, "> You fight beside Pip.", () => "x", "\u2063de:maydie=Pip Callan\u2063\n" + STORY + " Pip Callan fights at your side.");
 ok(/never killed, except Pip Callan: this one may die here, when the moment comes/.test(r.ctx), "the scenario's mayDie list opens one exception");
 
 // 5. Valor works inside the Dark Edition
@@ -136,16 +135,29 @@ for (let i = 0; i < 10; i++) turn(x, i % 2 ? null : "> You fight.", () => "Soldi
 const ms = (Date.now() - t0) / 10;
 ok(ms < 400, "speed with 1,000 cards: " + ms.toFixed(0) + " ms a turn (AI Dungeon allows 2,000 ms per hook)");
 
-// state.darkEdition.pause: a scenario's ended story gets no hidden turns (Ashen War playtest, 23 Dec)
+// a scenario's markers (AI Dungeon gives every script its own state, so the scenario says it in the text)
 {
   const x = world(); setup(x); turn(x, "> You look around.", () => "The gate is quiet."); confirm(x);
   let hidden = 0;
   for (let i = 0; i < 30; i++) { const r = turn(x, i % 3 === 0 ? "> You strike the raider with your knife." : null, ctx => "Steel rings out as the raiders press the gate."); if (r.flag) hidden++; }
   ok(hidden > 0, "hidden turns happen normally (" + hidden + ")");
-  x.state.darkEdition.pause = true;
-  let paused = 0, changed = 0;
-  for (let i = 0; i < 30; i++) { const r = turn(x, i % 3 === 0 ? "> You strike the raider with your knife." : null, ctx => "THE END"); if (r.flag || /\[(WOUND|MIND|TRACKER) UPDATE/.test(r.ctx)) paused++; if (r.out !== "THE END") changed++; }
-  ok(paused === 0 && changed === 0, "paused: no hidden turns, the text passes through untouched");
+  const P = "\u2063de:pause\u2063\n";
+  let paused = 0, changed = 0, leaked = 0;
+  for (let i = 0; i < 30; i++) {
+    x.info.actionCount++;
+    const ctx = x.run("context", P + STORY);
+    if (x.state.darkEdition.hiddenTurn || /\[(WOUND|MIND|TRACKER) UPDATE/.test(ctx)) paused++;
+    if (/\u2063/.test(ctx)) leaked++;
+    const o = x.run("output", P + "THE END");
+    if (o !== "THE END") changed++;
+    x.history.push({ text: o, type: "continue" });
+  }
+  ok(paused === 0 && changed === 0 && leaked === 0, "the pause marker: no hidden turns, text untouched, marker stripped (" + paused + "/" + changed + "/" + leaked + ")");
+  x.info.actionCount++;
+  const ctx = x.run("context", "\u2063de:maydie=Pip Callan|Mara Vance\u2063\n" + STORY);
+  ok(JSON.stringify(x.state.darkEdition.mayDie) === JSON.stringify(["Pip Callan", "Mara Vance"]) && !/\u2063/.test(ctx), "the maydie marker sets Dark Edition's own list and is stripped");
+  x.info.actionCount++; x.run("context", STORY);
+  ok(x.state.darkEdition.mayDie.length === 0 && !x.state.darkEdition.pause, "no marker: no pause, no one may die");
 }
 console.log(fails ? fails + " FAILED" : "all " + n + " passed");
 process.exit(fails ? 1 : 0);

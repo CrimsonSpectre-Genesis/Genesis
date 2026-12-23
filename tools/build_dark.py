@@ -111,14 +111,23 @@ HOOKS = {
     "output": ("TrackerOutput", "Nightmare.Output", "Carnage.Output"),
 }
 for hook, fns in HOOKS.items():
-    # a scenario's own script can pause Dark Edition (e.g. once its story has ended): no hidden turns, no notes
-    pre = ("  if (state.darkEdition && state.darkEdition.pause) {\n"
-           "    if (state.autoTracker) state.autoTracker.trackerTurn = false;\n"
-           "    if (state.carnage) state.carnage.carnageTurn = false;\n"
-           "    if (state.nightmare) state.nightmare.nightmareTurn = false;\n"
-           "    state.darkEdition.hiddenTurn = false;\n"
-           "    return { text };\n"
-           "  }\n")
+    # a scenario's own script talks to Dark Edition through invisible markers in the text it hands on
+    # (AI Dungeon gives every script its own state): \u2063de:pause\u2063 and \u2063de:maydie=Name|Name\u2063
+    pre = ("  state.darkEdition = state.darkEdition || {};\n"
+           "  const deFlags = [];\n"
+           "  text = String(text == null ? \"\" : text).replace(/\\u2063de:([^\\u2063]*)\\u2063\\n?/g, (m, f) => { deFlags.push(f); return \"\"; });\n")
+    if hook == "context":
+        pre += ("  state.darkEdition.pause = deFlags.includes(\"pause\");\n"
+                "  const deDie = deFlags.find(f => f.indexOf(\"maydie=\") === 0);\n"
+                "  state.darkEdition.mayDie = deDie ? deDie.slice(7).split(\"|\").filter(Boolean) : [];\n")
+    pause_test = "deFlags.includes(\"pause\") || state.darkEdition.pause" if hook != "input" else "deFlags.includes(\"pause\")"
+    pre += ("  if (" + pause_test + ") {   // an ending (or anything the scenario wants left alone): no hidden turn, text untouched\n"
+            "    if (state.autoTracker) state.autoTracker.trackerTurn = false;\n"
+            "    if (state.carnage) state.carnage.carnageTurn = false;\n"
+            "    if (state.nightmare) state.nightmare.nightmareTurn = false;\n"
+            "    state.darkEdition.hiddenTurn = false;\n"
+            "    return { text };\n"
+            "  }\n")
     post = ""
     if hook == "context":
         post = ("  // one flag for a scenario's own script: is this a hidden update turn?\n"
