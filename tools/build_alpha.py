@@ -168,7 +168,21 @@ rep("    // The AI can only write about a dozen tags per update",
     "    alphaGroups(G);\n    // The AI can only write about a dozen tags per update", "alpha groups")
 rep('["world", "codex", "forge", "mind", "mastery", "valor"].filter(k => G[k])',
     '["world", "codex", "forge", "mind", "mastery", "valor", "soul", "saga"].filter(k => G[k])', "engine pool")
-rep("    const chosen = pickEngines(", "    // Chronicle: a chapter is due, so this update writes it instead of the side engines\n    const chosen = G.chronicle ? [\"chronicle\"] : pickEngines(", "chronicle chosen")
+rep("    const chosen = pickEngines(", "    // Chronicle: a chapter is due, so this update writes it instead of the side engines\n    let chosen = G.chronicle ? [\"chronicle\"] : pickEngines(", "chronicle chosen")
+# Alpha: a long update task makes the AI write story instead of tags (hard test, 23 Dec 2026): over budget,
+# the second side engine waits (and goes first next time)
+rep('    log("Tracker: this update covers " + ["scene", ...chosen, "status"]',
+    '    const taskSize = c => [G.scene, G.chrono, ...c.map(k => G[k]), G.status].filter(Boolean).join(". ").length + 1000;\n'
+    '    while (chosen.length > 1 && taskSize(chosen) > ALPHA.taskBudget) { const k = chosen.pop(); (T().engineLast = T().engineLast || {})[k] = 0; }\n'
+    '    log("Tracker: this update covers " + ["scene", ...chosen, "status"]', "task budget")
+# fair turns for many side engines: cards named in the story count, but only up to a point; waiting counts for more
+rep("    for (const t of cardsOf(k)) if (low.includes(t)) sc += 2;",
+    "    let named = 0;\n    for (const t of cardsOf(k)) if (low.includes(t)) named++;\n    sc += Math.min(4, named * 2);              // Alpha: one much-mentioned card no longer wins every update", "card bonus cap")
+rep("    sc += Math.min(4, now - (last[k] || 0));                   // waited longer -> more likely",
+    "    sc += Math.min(8, 2 * (now - (last[k] || 0)));             // waited longer -> more likely (Alpha: up to 8, with more side engines)", "wait bonus")
+# a companion who was there from the start joins the party too
+rep('"Scene|join|NAME (only for someone who has just joined the player)',
+    '"Scene|join|NAME (someone travelling with the player who is not in the party yet)', "join wording")
 rep("    const parts = [G.scene, ...chosen.map(k => G[k]), G.status]", "    const parts = [G.scene, G.chrono, ...chosen.map(k => G[k]), G.status]", "parts")
 rep("    // prime the reply so the AI starts writing tags straight away",
     "    task += alphaNeeds();\n    if (chosen.includes(\"soul\")) task += alphaSoulNeeds();\n"

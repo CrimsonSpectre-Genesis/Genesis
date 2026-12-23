@@ -245,5 +245,23 @@ function world() {
   ok(task.length < 4200, "update task length " + task.length);
 }
 
+// ---------- 11) hard-test fixes (23 Dec 2026) ----------
+{
+  const x = world(); x.setup();
+  x.card("Aria").entry = x.card("Aria").entry.replace("Equipment: longsword", "Equipment: a longsword, a coil of rope, a purse with 40 gold");
+  x.turn("", "Quiet.", "continue");
+  ok(/Money: 40 gold/.test(x.card("Aria").entry) && /Equipment: a longsword, a coil of rope, a purse\n/.test(x.card("Aria").entry), "a purse in Equipment becomes Money (the purse stays)");
+  x.turn("> You head to the tavern and pay the barkeep 2 gold for news.", "You lay the two gold coins on the counter.");
+  ok(/Money: 38 gold/.test(x.card("Aria").entry), "\"pay the barkeep 2 gold\" in your action counts once, not again for the reply");
+  x.turn("> You stop at the inn.", "You pay three gold for a room and climb the stairs.");
+  ok(/Money: 35 gold/.test(x.card("Aria").entry), "word numbers in the reply count (\"three gold\")");
+  x.turn("> You return the blade.", "Rhea presses fifty gold into your hand. \"As promised.\"");
+  ok(/Money: 85 gold/.test(x.card("Aria").entry), "\"presses fifty gold into your hand\" adds it");
+  x.update("Saltmere@@\n@@Aria has|gold|90@@\n@@Aria Vale|gear+|50 gold@@");
+  ok(/Money: 140 gold/.test(x.card("Aria").entry) && !/Equipment:[^\n]*50 gold/.test(x.card("Aria").entry), "\"Aria has|gold\" reaches Aria; gold put in gear goes to Money (90 + 50)");
+  x.update("Saltmere@@\n@@Scene|loc|The smaller smuggler yelps as he crashes into the crates, wood splintering under the impact.@@");
+  ok(!x.storyCards.some(c => /smuggler yelps/.test(c.title)) && /Location: Saltmere/.test(x.card("Current Scene").entry), "a sentence of story is never a place");
+}
+
 console.log(fails ? fails + " FAILED" : "ALL PASS");
 process.exit(fails ? 1 : 0);

@@ -44,6 +44,7 @@ const ALPHA = {
   // Bond
   bondLevels: ["sworn enemy", "enemy", "rival", "wary", "stranger", "acquaintance", "friend", "ally", "close ally"],
   bondStep: 2,                    // the most a bond moves in one update (typed commands move it freely)
+  taskBudget: 3100,               // characters: a longer update task makes the AI write story instead of tags (hard test, 23 Dec 2026)
   // points: a guide only, never enforced
   pointsTotal: 20,
   longStory: 1500,                // cards: past this (measured 23 Dec 2026: about 0.5 s per hook at 2,000 cards, 1.4 s at 3,000), the card suggests switching a few engines off if turns slow down
@@ -165,7 +166,7 @@ function setSlot(w, sameDay) {
   advanceSlots(ALPHA.slots.length - c.slot + i);
   return true;
 }
-const NUM_WORDS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, hundred: 100, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, several: 3, few: 2, a_few: 2 };
+const NUM_WORDS = { eleven: 11, twelve: 12, fifteen: 15, eighty: 80, seventy: 70, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, ninety: 90, hundred: 100, a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, several: 3, few: 2, a_few: 2 };
 const numWord = w => { w = lc(w); return /^\d+$/.test(w) ? parseInt(w, 10) : NUM_WORDS[w.replace(/\s+/g, "_")] || NUM_WORDS[w] || 0; };
 const TIME_CUES = [
   [/\b(?:a|one|two|three|four|five|six|seven|ten|several|a few|\d+)\s+weeks?\s+later\b/i, m => ({ days: 7 * (numWord(m[0].split(/\s+week/i)[0].replace(/\s+/g, " ").trim()) || 1) })],
@@ -451,7 +452,9 @@ function vigorCues(text) {
 function vigorTag(name, key, op, value) {
   if (!partOn("vigor")) return;
   const words = ALPHA.vigor[key];
+  const SHORT = { hungry: 2, starving: 4, tired: 2, exhausted: 3, thirsty: 1 };
   let lvl = words.findIndex(w => lc(value) === w);
+  if (lvl < 0 && SHORT[lc(value)] !== undefined) lvl = SHORT[lc(value)];
   if (lvl < 0) lvl = words.findIndex(w => lc(value).includes(w));
   if (lvl < 0) { const n = parseInt(value, 10); if (!isNaN(n)) lvl = Math.max(0, Math.min(4, op === "+" ? vigorOf(alphaWho(name))[key] + n : n)); }
   if (lvl < 0) return;
@@ -517,17 +520,61 @@ function priceTag(item, value) {
   card.entry = "Known prices:\n" + lines.join("\n");
   card.keys = lines.map(l => l.split(":")[0].trim()).join(",");   // the AI sees prices when an item comes up
 }
-// money changing hands in the story moves the purse at once, with no hidden turn
-function goldCues(text) {
+// money changing hands moves the purse at once, with no hidden turn. The player's own action is
+// read first ("pay the barkeep 2 gold"); the reply only counts when the action named no money,
+// so one payment is never counted twice ("you lay two gold coins on the counter").
+const AMOUNT = "(\\d[\\d,]*|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|seventy|eighty|ninety|hundred)";
+const amountNum = w => /^\d/.test(w) ? parseInt(w.replace(/,/g, ""), 10) : (numWord(w) || 0);
+const PAY_VERB = "(?:pay|pays|paid|paying|spend|spends|spent|hand\\s+over|hands\\s+over|handed\\s+over|give|gives|gave|toss|tosses|tossed|slide|slides|slid|lay|lays|laid|place|places|placed|offer|offers|offered|drop|drops|dropped|count\\s+out|counted\\s+out)";
+const GET_VERB = "(?:receive|receives|received|earn|earns|earned|find|finds|found|loot|loots|looted|pocket|pockets|pocketed|win|wins|won|collect|collects|collected|accept|accepts|accepted|take|takes|took|claim|claims|claimed)";
+function moneyIn(text, verbs, you) {
+  const out = [];
+  const re = new RegExp((you ? "\\b(?:you|You|I)\\b[^.;!?\\n]{0,30}?" : "") + "\\b" + verbs + "\\b[^.;!?\\n]{0,40}?\\b" + AMOUNT + "\\s+(?:\\w+\\s+)?" + MONEY_UNIT, "g");
+  let m;
+  while ((m = re.exec(text))) { const n = amountNum(m[1]); if (n > 0) out.push(n + " " + m[2]); }
+  return out;
+}
+function moneyTo(text) {
+  const out = [];
+  const re = new RegExp("\\b(?:hands?|gives?|pays?|tosses?|slides?|handed|gave|paid|tossed|slid|presses|pressed|counts\\s+out|counted\\s+out)\\s+(?:you|me)\\b[^.;!?\\n]{0,30}?\\b" + AMOUNT + "\\s+(?:\\w+\\s+)?" + MONEY_UNIT, "g");
+  let m;
+  while ((m = re.exec(text))) { const n = amountNum(m[1]); if (n > 0) out.push(n + " " + m[2]); }
+  // "presses fifty gold into your hand", "slides ten silver to you"
+  const re2 = new RegExp("\\b(?:presses|pressed|hands|handed|gives|gave|drops|dropped|places|placed|slides|slid|tosses|tossed|counts\\s+out|counted\\s+out|pays|paid)\\b[^.;!?\\n]{0,20}?\\b" + AMOUNT + "\\s+(?:\\w+\\s+)?" + MONEY_UNIT + "[^.;!?\\n]{0,25}?\\b(?:into|in|to)\\s+(?:your|you|my|me)\\b", "g");
+  while ((m = re2.exec(text))) { const n = amountNum(m[1]); if (n > 0) out.push(n + " " + m[2]); }
+  return out;
+}
+function goldCues(action, reply) {
   if (!engineOn("gold")) return [];
-  const t = narration(text), done = [];
-  const pl = scenePlayer() || "You";
-  const PAY = new RegExp("\\b(?:you|You|I)\\s+(?:pay|paid|hand\\s+over|handed\\s+over|spend|spent|give|gave|toss|tossed|slide|slid)\\s+(?:\\w+\\s+){0,3}?(\\d[\\d,]*)\\s*" + MONEY_UNIT, "g");
-  const GET = new RegExp("\\b(?:(?:hands?|gives?|pays?|tosses?|slides?|handed|gave|paid|tossed|slid)\\s+(?:you|me)\\s+(?:\\w+\\s+){0,2}?(\\d[\\d,]*)\\s*" + MONEY_UNIT +
-    "|(?:you|You|I)\\s+(?:receive|received|earn|earned|find|found|loot|looted|pocket|pocketed|win|won|collect|collected)\\s+(?:\\w+\\s+){0,2}?(\\d[\\d,]*)\\s*" + MONEY_UNIT + ")", "g");
-  t.replace(PAY, (_, n, u) => { const r = goldChange(pl, "-", n + " " + u); if (r) done.push(r); return _; });
-  t.replace(GET, (_, n1, u1, n2, u2) => { const r = goldChange(pl, "+", (n1 || n2) + " " + (u1 || u2)); if (r) done.push(r); return _; });
+  const pl = scenePlayer() || "You", done = [];
+  const act = narration(action || ""), rep = narration(reply || "");
+  let pay = moneyIn(act, PAY_VERB, false), get = moneyIn(act, GET_VERB, false);
+  if (!pay.length && !get.length) { pay = moneyIn(rep, PAY_VERB, true); get = moneyIn(rep, GET_VERB, true).concat(moneyTo(rep)); }
+  for (const v of pay) { const r = goldChange(pl, "-", v); if (r) done.push(r); }
+  for (const v of get) { const r = goldChange(pl, "+", v); if (r) done.push(r); }
   return done;
+}
+// money written as equipment ("a purse with 40 gold", "50 gold") goes to the Money line instead
+const MONEY_ITEM = new RegExp("^(?:(?:a|an|the|his|her|your|my)\\s+)?(?:(?:small|heavy|leather|coin)\\s+)?(?:purse|pouch|bag|wallet)?\\s*(?:with|of|holding|containing)?\\s*" + AMOUNT + "\\s+(?:\\w+\\s+)?" + MONEY_UNIT + "$", "i");
+function moneyFromGear() {
+  if (!engineOn("gold")) return;
+  for (const n of sceneGroup()) {
+    const card = trackedCharCard(n, false);
+    if (!card || !isCharCard(card)) continue;
+    const s = readStatus(card.entry);
+    const items = splitList(s.gear), keep = [];
+    let found = "";
+    for (const it of items) {
+      const m = it.trim().match(MONEY_ITEM);
+      if (!m) { keep.push(it); continue; }
+      found += (found ? ", " : "") + amountNum(m[1]) + " " + m[2];
+      if (/\b(purse|pouch|bag|wallet)\b/i.test(it)) keep.push(it.match(/\b(purse|pouch|bag|wallet)\b/i)[0].replace(/^/, "a "));
+    }
+    if (!found) continue;
+    if (!readPurse(s.gold) || !Object.keys(readPurse(s.gold)).length) s.gold = writePurse(readPurse(found));
+    s.gear = keep.join(", ");
+    writeStatus(card, s);
+  }
 }
 function goldNote() {
   if (!engineOn("gold")) return "";
@@ -711,11 +758,29 @@ function fieldShown(f, card, s) {
 }
 
 /* ------------------------------- ALPHA HOOK HELPERS ------------------------------- */
+// "Aria has" (the AI copied part of the instructions into the name) -> "Aria Vale", when the first word is someone's first name
+function alphaFix(name) {
+  name = (name || "").trim();
+  if (isYou(name) || SCENE_NAMES.includes(lc(name)) || findCard(name, TRACK.characterType)) return name;
+  const first = firstWord(name);
+  const c = first.length > 1 && storyCards.find(x => isCharCard(x) && firstWord(x.title) === first);
+  return c ? c.title : name;
+}
+// story text, not a name: many words, or words a name never has
+const storyLike = v => { const w = (v || "").trim().split(/\s+/); return w.length > 9 || /\b(he|she|they|his|her|their|you|your|yells?|yelps?|crashes|screams?|gasps?)\b/i.test(v || ""); };
 function alphaRoute(name, key, op, value) {
   if (key === "chapter") { chronicleTag(value); return true; }
   if (["time", "day", "season", "weather"].includes(key)) { if (engineOn("chrono")) chronoTag(key, op, value); return true; }
-  if (["hp", "mp", "attack", "defence", "defense", "durability", "hunger", "thirst", "tired"].includes(key)) { if (engineOn("soul")) soulTag(name, key, op, value); return true; }
-  if (key === "gold" || key === "price") { goldTag(name, key, op, value); return true; }
+  if (["hp", "mp", "attack", "defence", "defense", "durability", "hunger", "thirst", "tired"].includes(key)) { if (engineOn("soul")) soulTag(key === "durability" ? name : alphaFix(name), key, op, value); return true; }
+  if (key === "gold" || key === "price") { goldTag(alphaFix(name), key, op, value); return true; }
+  if (key === "gear" && op !== "-" && engineOn("gold") && MONEY_ITEM.test((value || "").trim())) {
+    const m = value.trim().match(MONEY_ITEM);
+    goldTag(alphaFix(name), "gold", "+", amountNum(m[1]) + " " + m[2]);
+    return true;
+  }
+  // a place name or location that is really a sentence of story (the AI wrote story instead of tags)
+  if (key === "loc" && storyLike(value)) return true;
+  if (key === "place" && storyLike(name)) return true;
   if (["quest", "objective", "giver", "progress", "reward", "done", "failed"].includes(key)) { sagaTag(name, key, op, value); return true; }
   if (key === "bond") { bondTag(name, op, value); return true; }
   if (key === "voice") { voiceTag(name, value); return true; }
@@ -741,7 +806,7 @@ function alphaCues(reply) {
   if (!engineOn("chrono")) vigorTick("turn");
   chronoCues(all);
   vigorCues(all);
-  a.undo.gold = goldCues(all);
+  a.undo.gold = goldCues(action, reply);
 }
 function alphaUndo() {
   const a = alphaS(), u = a.undo;
@@ -755,6 +820,7 @@ function alphaUndo() {
 }
 // cards the Alpha engines keep up to date
 function alphaUpkeep() {
+  moneyFromGear();
   writeChronoCard();
   writeChronicleCard();
   ensureSoul();
@@ -762,31 +828,26 @@ function alphaUpkeep() {
 }
 // the update task: extra groups for the Alpha engines
 function alphaGroups(G) {
-  if (engineOn("chrono")) {
-    const t = ["Scene|time|TIME OF DAY (dawn, morning, noon, afternoon, evening, night or midnight)", "Scene|day+|1 (only if a new day has begun)"];
-    if (partOn("weather")) t.push("Scene|weather|WEATHER (only if the story shows it)");
-    if (partOn("seasons")) t.push("Scene|season|SEASON (only if the story names it)");
-    G.chrono = "time: " + t.join(", ");
-  }
+  if (engineOn("chrono")) G.chrono = "time: Scene|time|dawn/morning/noon/afternoon/evening/night/midnight, Scene|day+|1 (a new day began)" +
+    (partOn("weather") ? ", Scene|weather|WEATHER" : "") + (partOn("seasons") ? ", Scene|season|SEASON" : "");
   const st = [];
-  if (engineOn("gold")) st.push("NAME|gold|AMOUNT THEY HAVE NOW (only if money changed hands" + (goldKnown() ? "; last known: " + goldKnown() : "") + "), ITEM|price|AMOUNT (a price the story names)");
-  if (partOn("bond")) st.push("NAME|bond|OTHER NAME: LEVEL (one of: " + ALPHA.bondLevels.join(", ") + ")");
-  if (partOn("voice") && needsVoice().length) st.push("NAME|voice|HOW THEY SPEAK (accent, favourite words, manner; for those listed below)");
+  if (engineOn("gold")) st.push("NAME|gold|TOTAL (when money changed hands" + (goldKnown() ? "; was: " + goldKnown() : "") + ")");
+  if (partOn("bond")) st.push("NAME|bond|OTHER NAME: LEVEL (sworn enemy, enemy, rival, wary, stranger, acquaintance, friend, ally, close ally)");
+  if (partOn("voice") && needsVoice().length) st.push("NAME|voice|HOW THEY SPEAK (for those listed below)");
   if (st.length) G.status = (G.status ? G.status + ", " : "status: ") + st.join(", ");
   if (engineOn("soul")) {
     const s = [];
-    if (partOn("hp")) s.push("NAME|hp-|DAMAGE or NAME|hp+|HEALING (out of " + ALPHA.maxHp + "), or NAME|hp|NOW/MAX");
-    if (partOn("mp")) s.push("NAME|mp-|MAGIC USED, NAME|mp|NOW/MAX");
-    if (partOn("attack")) s.push("NAME|attack|NUMBER (1 to 30: how hard they hit)");
-    if (partOn("defence")) s.push("NAME|defence|NUMBER (1 to 30: how well they resist harm)");
-    if (partOn("durability")) s.push("ITEM|durability-|WEAR (out of 100, when gear is damaged)");
-    if (partOn("vigor")) s.push("NAME|hunger|" + ALPHA.vigor.hunger.join("/") + ", NAME|tired|" + ALPHA.vigor.tired.join("/"));
-    if (s.length) G.soul = "soul (the player as You, and named characters): " + s.join(", ");
+    if (partOn("hp")) s.push("NAME|hp-|DAMAGE, NAME|hp+|HEALING (out of " + ALPHA.maxHp + ")");
+    if (partOn("mp")) s.push("NAME|mp-|MAGIC USED");
+    if (partOn("attack") || partOn("defence")) s.push("NAME|attack|1-30, NAME|defence|1-30");
+    if (partOn("durability")) s.push("ITEM|durability-|WEAR");
+    if (partOn("vigor")) s.push("NAME|hunger|fed/hungry/starving, NAME|tired|rested/tired/exhausted");
+    if (s.length) G.soul = "soul (You and named characters): " + s.join(", ");
   }
-  if (engineOn("saga")) G.saga = "quests (only real tasks or goals the player has taken on or been asked to do" + (engineOn("mind") ? ", including a character's goal they asked the player to help with" : "") +
-    "): QUEST NAME|quest|GOAL (from GIVER), QUEST NAME|progress|WHAT IS DONE AND THE NEXT STEP, QUEST NAME|reward|REWARD, QUEST NAME|done|HOW, QUEST NAME|failed|WHY" +
-    (activeQuests().length ? ". Active quests: " + activeQuests().slice(-5).map(c => c.title).join(", ") : "");
-  if (chapterDue()) G.chronicle = "chronicle: Chronicle|chapter|WHAT HAPPENED SINCE THE LAST CHAPTER, in two or three short sentences on one line (who, where, what changed)";
+  if (engineOn("saga")) G.saga = "quests (tasks the player took on or was asked to do" + (engineOn("mind") ? ", or a character's goal they asked help with" : "") +
+    "): QUEST NAME|quest|GOAL (from GIVER), QUEST NAME|progress|NEXT STEP, QUEST NAME|reward|REWARD, QUEST NAME|done|HOW, QUEST NAME|failed|WHY" +
+    (activeQuests().length ? ". Active: " + activeQuests().slice(-4).map(c => c.title).join(", ") : "");
+  if (chapterDue()) G.chronicle = "chronicle: Chronicle|chapter|WHAT HAPPENED SINCE THE LAST CHAPTER (two or three short sentences, one line)";
 }
 function alphaNeeds() {
   let task = "";
