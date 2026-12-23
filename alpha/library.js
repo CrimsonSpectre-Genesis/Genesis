@@ -2234,6 +2234,7 @@ function chronoTag(key, op, value) {
   value = lc(value).replace(/[.]+$/, "");
   if (key === "time") { setSlot(value, !!T().typing); return; }
   if (key === "day") {
+    if (!T().typing) return;     // the AI adds a day too readily (hard test): days pass with the time of day and story cues
     const n = parseInt(value, 10);
     if (op === "+") newDay(n || 1);
     else if (n > 0) { if (n > c.day) newDay(n - c.day); else c.day = n; }
@@ -2877,7 +2878,7 @@ function alphaUpkeep() {
 }
 // the update task: extra groups for the Alpha engines
 function alphaGroups(G) {
-  if (engineOn("chrono")) G.chrono = "time: Scene|time|dawn/morning/noon/afternoon/evening/night/midnight, Scene|day+|1 (a new day began)" +
+  if (engineOn("chrono")) G.chrono = "time: Scene|time|dawn/morning/noon/afternoon/evening/night/midnight" +
     (partOn("weather") ? ", Scene|weather|WEATHER" : "") + (partOn("seasons") ? ", Scene|season|SEASON" : "");
   const st = [];
   if (engineOn("gold")) st.push("NAME|gold|TOTAL (when money changed hands" + (goldKnown() ? "; was: " + goldKnown() : "") + ")");
