@@ -263,5 +263,23 @@ function world() {
   ok(!x.storyCards.some(c => /smuggler yelps/.test(c.title)) && /Location: Saltmere/.test(x.card("Current Scene").entry), "a sentence of story is never a place");
 }
 
+// ---------- 12) Saga and Soul get their turn ----------
+{
+  const x = world(); x.setup();
+  x.turn("", "Quiet.", "continue");
+  x.card("Genesis Engine").entry = x.card("Genesis Engine").entry.replace("Soul Engine (2 points): off", "Soul Engine (2 points): on");
+  const ctx = x.turn("> You listen.", "\"Bring it back and I will pay you fifty gold,\" Rhea says. A blade glints; the dagger and the sword lie on the table.").ctx;
+  x.run("T().forceCheck = true"); x.info.actionCount++; x.run("TrackerInput('')");
+  const u = x.run("TrackerContext(" + JSON.stringify("Plot.\n\n\"Bring it back and I will pay you fifty gold,\" Rhea says. A blade glints; the dagger and the sword lie on the table.") + ").text");
+  x.run("TrackerOutput('Saltmere@@')"); x.history.push({ text: "\u200B", type: "continue" });
+  ok(/quests \(tasks/.test(u), "a quest offered with none tracked: the next update covers Saga");
+  x.update("Saltmere@@\n@@Aria|injury+|deep cut on her forearm@@");
+  ok(/HP: 70\/100/.test(x.card("Aria").entry) && /Injuries: deep cut on her forearm/.test(x.card("Aria").entry), "a deep wound from Character costs 30 HP");
+  x.update("Saltmere@@\n@@Aria|injury+|deep cut on her forearm@@");
+  ok(/HP: 70\/100/.test(x.card("Aria").entry), "the same wound written again costs nothing more");
+  x.update("Saltmere@@\n@@Kai|injury+|bruised ribs@@");
+  ok(/HP: 95\/100/.test(x.card("Kai").entry), "a bruise costs 5 HP");
+}
+
 console.log(fails ? fails + " FAILED" : "ALL PASS");
 process.exit(fails ? 1 : 0);

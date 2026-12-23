@@ -758,6 +758,28 @@ function fieldShown(f, card, s) {
 }
 
 /* ------------------------------- ALPHA HOOK HELPERS ------------------------------- */
+// update turns for the side engines that matter right now: a quest offered with none tracked yet (Saga),
+// a fight or a wound (Soul)
+const QUEST_OFFER = /\b(bring (?:it|him|her|them) back|(?:i|we)(?: will|'ll) pay you|reward|bounty|the job|a job|this job|hire[ds]?|quest|retrieve|rescue|find (?:the|my|our|him|her))\b/;
+const FIGHT_WORDS = /\b(cut|cuts|slash|slashes|stab|stabbed|wound|wounded|bleed|bleeding|struck|strikes|hit|hits|punch|punched|arrow|bitten|burned|poison(?:ed)?|knocked)\b/g;
+function alphaBoost(k, low) {
+  if (k === "saga") return !activeQuests().length && QUEST_OFFER.test(low) ? 10 : 0;
+  if (k === "soul") return Math.min(4, (low.match(FIGHT_WORDS) || []).length);
+  return 0;
+}
+// Soul with Character: a new injury costs HP at once (a scratch a little, a deep wound a lot)
+function injuryHp(name, value) {
+  if (!engineOn("soul") || !partOn("hp")) return;
+  const v = lc(value);
+  const dmg = /\b(mortal|fatal|dying|severed|impaled|gut|gutted|broken|shattered|deep|stab|stabbed|run through|burned badly)\b/.test(v) ? 30
+    : /\b(scratch|scrape|bruise|bruised|graze|grazed|nick|nicked|minor|sore)\b/.test(v) ? 5 : 12;
+  for (const n of splitNames(name)) {
+    const who = alphaWho(alphaFix(n)), card = who && trackedCharCard(who, false);
+    // the same injury written again at the next update costs nothing more
+    if (card && splitList(readStatus(card.entry).injury).some(i => lc(i).slice(0, 20) === v.slice(0, 20))) continue;
+    soulTag(alphaFix(n), "hp", "-", String(dmg));
+  }
+}
 // "Aria has" (the AI copied part of the instructions into the name) -> "Aria Vale", when the first word is someone's first name
 function alphaFix(name) {
   name = (name || "").trim();
@@ -782,6 +804,7 @@ function alphaRoute(name, key, op, value) {
   if (key === "loc" && storyLike(value)) return true;
   if (key === "place" && storyLike(name)) return true;
   if (["quest", "objective", "giver", "progress", "reward", "done", "failed"].includes(key)) { sagaTag(name, key, op, value); return true; }
+  if (key === "injury" && op === "+") injuryHp(name, value);   // and Character records the injury as usual
   if (key === "bond") { bondTag(name, op, value); return true; }
   if (key === "voice") { voiceTag(name, value); return true; }
   return false;

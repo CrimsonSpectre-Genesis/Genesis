@@ -180,6 +180,10 @@ rep("    for (const t of cardsOf(k)) if (low.includes(t)) sc += 2;",
     "    let named = 0;\n    for (const t of cardsOf(k)) if (low.includes(t)) named++;\n    sc += Math.min(4, named * 2);              // Alpha: one much-mentioned card no longer wins every update", "card bonus cap")
 rep("    sc += Math.min(4, now - (last[k] || 0));                   // waited longer -> more likely",
     "    sc += Math.min(8, 2 * (now - (last[k] || 0)));             // waited longer -> more likely (Alpha: up to 8, with more side engines)", "wait bonus")
+rep("      if ((near.match(ENGINE_HINTS[k]) || []).length) sc += 3;",
+    "      if ((near.match(ENGINE_HINTS[k]) || []).length && newBonus < 6) { sc += 3; newBonus += 3; }   // Alpha: at most 6 from new names", "new names cap")
+rep("    let named = 0;", "    let named = 0, newBonus = 0;", "new names var")
+rep("    score[k] = sc;", "    score[k] = sc + alphaBoost(k, low);   // Alpha: a quest offered, a fight", "alpha boost")
 # a companion who was there from the start joins the party too
 rep('"Scene|join|NAME (only for someone who has just joined the player)',
     '"Scene|join|NAME (someone travelling with the player who is not in the party yet)', "join wording")
