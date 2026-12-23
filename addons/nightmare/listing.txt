@@ -14,7 +14,7 @@ What you get
 • The dread meter: fear rises and falls in waves, so a story never sits at one note.
 • Grief: when someone the characters knew dies, those who were there are haunted by it.
 • Dreams: now and then, at night or at rest, a nightmare: the dead come back, the worst moment replays.
-• Hidden updates on a Continue, or type /nightmare to update now. With Carnage, wounds and minds share one update.
+• Hidden updates on a Continue, or type /nightmare to update now.
 
 Commands (type in any mode)
 /nightmare → update the minds now (press Continue after)
