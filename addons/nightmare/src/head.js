@@ -98,6 +98,7 @@ const Nightmare = (() => {
   const lc = s => (s || "").toString().trim().toLowerCase();
   const turn = () => (info && typeof info.actionCount === "number") ? info.actionCount : 0;
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const firstName = t => String(t || "").replace(/^(?:the|a|an)\s+/i, "").split(/\s+/)[0];   // "The Ember Twins" -> "Ember", never "The"
   const hasName = (text, name) => !!name && new RegExp("(^|[^\\w])" + esc(name) + "($|[^\\w])", "i").test(text);
   const isYou = s => ["you", "your", "yourself", "me", "i", "player", "the player"].includes(lc(s)) || (!!lc(s) && playerAliases().includes(lc(s)));
   const listOf = s => (s || "").split(/\s*[;,]\s*/).map(x => x.trim()).filter(x => x && !/^(none|nothing|no one|nobody|unknown|not yet known|n\/a|\?+|-+)$/i.test(x));

@@ -207,5 +207,20 @@ for (let t = 2; t < 22; t++) { x.Nightmare.Input("> You fight."); C(x, FEAR, t);
 const ms = (Date.now() - t0) / 20;
 ok(ms < 50, "speed with 1,000 cards: " + ms.toFixed(1) + " ms a turn");
 
+
+// "The ..." cards and villains named only in card text are not mourners (Ashen War playtest, 23 Dec)
+{
+  const x = world(); setup(x); x.Nightmare.Input("> hi"); C(x, CALM, 1); wake(x);
+  x.storyCards.push({ title: "The Ember Twins", type: "character", keys: "Ember Twins", entry: "The Ember Twins: twin battle-mages." });
+  x.storyCards.push({ title: "Victor Graves", type: "character", keys: "Victor, Graves", entry: "Victor Graves, the Ashen Emperor." });
+  x.history.push({ text: "You march with Mara through the forest. The trees are dark.", type: "story" });
+  x.Nightmare.Input("> You run to Pip.");
+  C(x, "Victor Graves, the Ashen Emperor, rules the Ashborn. The Ember Twins hunt the shadow and the light.\nThe ambush in the forest. Pip runs ahead into the dark.", 2);
+  x.Nightmare.Output("An arrow takes Pip in the throat. Pip falls and doesn't get up. The others scream.");
+  const m = x.state.nightmare.minds || {};
+  ok(m.you && m.you.haunted.includes("Pip Callan"), "the player still mourns Pip");
+  ok(!m["the ember twins"] && !m["victor graves"], "\"The Ember Twins\" and Victor (only in card text) are not haunted by Pip");
+  ok(m["mara vance"] && m["mara vance"].haunted.includes("Pip Callan"), "Mara, in the last story turns, is");
+}
 console.log((fails ? fails + " FAILED" : "all " + n + " passed"));
 process.exit(fails ? 1 : 0);

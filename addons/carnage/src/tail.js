@@ -202,7 +202,7 @@
   const TORTURE = /\b(tortur\w*|interrogat\w*|thumbscrew\w*|the rack|branding iron|pliers|pull(s|ed|ing)? (out )?(his|her|their) (nails|teeth)|make (him|her|them) talk|bound (to|and) (a|the) (chair|post|table))\b/i;
 
   function present(recent) {
-    const names = p => { if (p.name === "You") return []; const c = charCard(p.name); return [p.name, p.name.split(/\s+/)[0]].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
+    const names = p => { if (p.name === "You") return []; const c = charCard(p.name); return [p.name, firstName(p.name)].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
     return Object.values(W()).filter(p => (p.wounds.length || p.condition.length) && (p.name === "You" || names(p).some(n => hasName(recent, n)))).slice(0, CFG.maxNoteWounded);
   }
   function valorMoveNamed(text) {
@@ -354,7 +354,7 @@
         let who = "", at = -1;
         for (const c of storyCards) {
           if (!c || !CHAR_TYPES.includes(lc(c.type)) || !c.title || pl.includes(lc(c.title)) || isBlocked(c.title) || cardLooksMinor(c.entry)) continue;
-          for (const n of [c.title, c.title.split(/\s+/)[0]]) {
+          for (const n of [c.title, firstName(c.title)]) {
             if (n.length < 3) continue;
             const m = recent.toLowerCase().lastIndexOf(n.toLowerCase());
             if (m > at) { at = m; who = c.title; }

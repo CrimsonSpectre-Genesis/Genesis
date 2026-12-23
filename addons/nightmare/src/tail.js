@@ -195,12 +195,12 @@
     const low = text.toLowerCase();
     // a first name counts only when no other character card shares it ("Soldier 4" never matches every "Soldier")
     const firsts = {};
-    for (const c of storyCards) if (c && c.title && CHAR_TYPES.includes(lc(c.type))) { const f = lc(c.title.split(/\s+/)[0]); firsts[f] = (firsts[f] || 0) + 1; }
+    for (const c of storyCards) if (c && c.title && CHAR_TYPES.includes(lc(c.type))) { const f = lc(firstName(c.title)); firsts[f] = (firsts[f] || 0) + 1; }
     const sentences = text.split(/(?<=[.!?\u201D"])\s+/);
     const cands = [];
     for (const c of storyCards) {
       if (!c || !c.title || !CHAR_TYPES.includes(lc(c.type))) continue;
-      const first = c.title.split(/\s+/)[0];
+      const first = firstName(c.title);
       const names = [c.title].concat(firsts[lc(first)] === 1 && first !== c.title ? [first] : []).filter(n => n.length > 2 && low.includes(n.toLowerCase()));
       if (!names.length || isYou(c.title)) continue;
       cands.push({ title: c.title, names: names });
@@ -234,6 +234,8 @@
     }
     return out.slice(0, 3);
   }
+  // the last few story turns only (never the context, which also carries card text)
+  const storyRecent = () => (typeof history !== "undefined" && history.length ? history.slice(-6).map(h => (h && h.text) || "").join("\n") : "");
   function onDeath(names, recent) {
     const dead = E().dead = E().dead || [];
     const fresh = names.filter(n => !dead.includes(n) && !isBlocked(n));
@@ -242,7 +244,7 @@
       E().justDied = (E().justDied || []).concat(d);
       // the player and anyone close by are haunted by them
       const near = ["You"].concat(storyCards.filter(c => c && CHAR_TYPES.includes(lc(c.type)) && c.title && !isYou(c.title) && c.title !== d &&
-        !dead.includes(c.title) && !isBlocked(c.title) && !cardLooksMinor(c.entry) && hasName(recent, c.title.split(/\s+/)[0])).map(c => c.title)).slice(0, 6);
+        !dead.includes(c.title) && !isBlocked(c.title) && !cardLooksMinor(c.entry) && hasName(recent, firstName(c.title))).map(c => c.title)).slice(0, 6);
       for (const n of near) { const m = mind(n); addTo(m.haunted, d); worse(m); }
       delete M()[lc(d)];
       E().dread = Math.min(10, (E().dread || 0) + 3);
@@ -277,7 +279,7 @@
     return d >= 8 ? "peak" : d >= 5 ? "dread" : d >= 2 ? "uneasy" : "calm";
   }
   function presentMinds(recent) {
-    const names = m => { if (m.name === "You") return []; const c = charCard(m.name); return [m.name, m.name.split(/\s+/)[0]].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
+    const names = m => { if (m.name === "You") return []; const c = charCard(m.name); return [m.name, firstName(m.name)].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
     return Object.values(M()).filter(m => (m.state !== "steady" || m.haunted.length) && (m.name === "You" || names(m).some(n => hasName(recent, n)))).slice(0, CFG.maxNoteMinds);
   }
   const mindText = m => m.name + " (" + m.state + (m.haunted.length ? ", haunted by " + m.haunted.join(", ") : "") + (m.fears.length ? "; fears " + m.fears.join(", ") : "") + ")";
@@ -436,7 +438,7 @@
         let who = "", at = -1;
         for (const c of storyCards) {
           if (!c || !CHAR_TYPES.includes(lc(c.type)) || !c.title || pl.includes(lc(c.title)) || isBlocked(c.title) || cardLooksMinor(c.entry) || (E().dead || []).includes(c.title)) continue;
-          for (const n of [c.title, c.title.split(/\s+/)[0]]) {
+          for (const n of [c.title, firstName(c.title)]) {
             if (n.length < 3) continue;
             const m = recent.toLowerCase().lastIndexOf(n.toLowerCase());
             if (m > at) { at = m; who = c.title; }
@@ -519,7 +521,7 @@
       text = text.replace(TAG, "").replace(/~~[^~\n]*$/, "");
       const S = E().S;
       if (S && S.on && S.mature && !E().playerMinor && /\S/.test(text.replace(ZW, ""))) {
-        if (onDeath(deathsIn(text), (E().recentText || "") + "\n" + text)) syncMindsCard();
+        if (onDeath(deathsIn(text), storyRecent() + "\n" + text)) syncMindsCard();
       }
       if (!text.trim()) text = original.trim() ? ZW : original;
       return { text: text };

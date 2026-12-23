@@ -91,6 +91,7 @@ const Carnage = (() => {
   const lc = s => (s || "").toString().trim().toLowerCase();
   const turn = () => (info && typeof info.actionCount === "number") ? info.actionCount : 0;
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const firstName = t => String(t || "").replace(/^(?:the|a|an)\s+/i, "").split(/\s+/)[0];   // "The Ember Twins" -> "Ember", never "The"
   const hasName = (text, name) => !!name && new RegExp("(^|[^\\w])" + esc(name) + "($|[^\\w])", "i").test(text);
   const isYou = s => ["you", "your", "yourself", "me", "i", "player", "the player"].includes(lc(s)) || (!!lc(s) && playerAliases().includes(lc(s)));
   const listOf = s => (s || "").split(/\s*[;,]\s*/).map(x => x.trim()).filter(x => x && !/^(none|nothing|unknown|not yet known|n\/a|fine|unhurt|healthy|\?+|-+)$/i.test(x));
@@ -436,7 +437,7 @@ const Carnage = (() => {
   const TORTURE = /\b(tortur\w*|interrogat\w*|thumbscrew\w*|the rack|branding iron|pliers|pull(s|ed|ing)? (out )?(his|her|their) (nails|teeth)|make (him|her|them) talk|bound (to|and) (a|the) (chair|post|table))\b/i;
 
   function present(recent) {
-    const names = p => { if (p.name === "You") return []; const c = charCard(p.name); return [p.name, p.name.split(/\s+/)[0]].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
+    const names = p => { if (p.name === "You") return []; const c = charCard(p.name); return [p.name, firstName(p.name)].concat(c && c.keys ? c.keys.split(",").map(k => k.trim()) : []).filter(x => x && x.length > 2); };
     return Object.values(W()).filter(p => (p.wounds.length || p.condition.length) && (p.name === "You" || names(p).some(n => hasName(recent, n)))).slice(0, CFG.maxNoteWounded);
   }
   function valorMoveNamed(text) {
@@ -588,7 +589,7 @@ const Carnage = (() => {
         let who = "", at = -1;
         for (const c of storyCards) {
           if (!c || !CHAR_TYPES.includes(lc(c.type)) || !c.title || pl.includes(lc(c.title)) || isBlocked(c.title) || cardLooksMinor(c.entry)) continue;
-          for (const n of [c.title, c.title.split(/\s+/)[0]]) {
+          for (const n of [c.title, firstName(c.title)]) {
             if (n.length < 3) continue;
             const m = recent.toLowerCase().lastIndexOf(n.toLowerCase());
             if (m > at) { at = m; who = c.title; }
