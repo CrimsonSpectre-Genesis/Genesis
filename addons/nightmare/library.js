@@ -409,26 +409,51 @@ const Nightmare = (() => {
   }
   // named characters who die in this text: "Pip falls and doesn't get up", "Mags is dead"
   const DEAD_RE = new RegExp(DEAD, "i");
+  // a death written across sentences: "Pip... It's the last time he moves. His body goes slack, lifeless."
+  const AFTER = /\b(lifeless|stops? breathing|stopped breathing|breathes? (?:his|her|their) last|(?:his|her|their) last breath|the (?:life|light) (?:in|leaves|drains from|fades from) (?:his|her|their) eyes|(?:his|her|their) (?:body|eyes) go(?:es)? (?:slack|still|empty|glassy|dull)|goes slack|goes still|went still|never moves? again|the last time (?:he|she|they) moves?|(?:is|was) gone\b|(?:is|was) dead|dead (?:face|body|eyes|weight)|(?:his|her|their) corpse)/i;
   function deathsIn(text) {
     const out = [];
-    const low = (text || "").toLowerCase();
-    if (!DEAD_RE.test(text || "")) return out;
-    const sentences = (text || "").split(/(?<=[.!?\u201D"])\s+/).filter(s => DEAD_RE.test(s));
+    text = text || "";
+    if (!DEAD_RE.test(text) && !AFTER.test(text)) return out;
+    const low = text.toLowerCase();
     // a first name counts only when no other character card shares it ("Soldier 4" never matches every "Soldier")
     const firsts = {};
     for (const c of storyCards) if (c && c.title && CHAR_TYPES.includes(lc(c.type))) { const f = lc(c.title.split(/\s+/)[0]); firsts[f] = (firsts[f] || 0) + 1; }
+    const sentences = text.split(/(?<=[.!?\u201D"])\s+/);
+    const cands = [];
     for (const c of storyCards) {
       if (!c || !c.title || !CHAR_TYPES.includes(lc(c.type))) continue;
       const first = c.title.split(/\s+/)[0];
       const names = [c.title].concat(firsts[lc(first)] === 1 && first !== c.title ? [first] : []).filter(n => n.length > 2 && low.includes(n.toLowerCase()));
       if (!names.length || isYou(c.title)) continue;
-      for (const sentence of sentences) {
-        if (!names.some(n => hasName(sentence, n))) continue;
-        const m = DEAD_RE.exec(sentence);
-        if (NOT_DEATH.test(sentence.slice(0, m.index).split(/[,;:]/).pop())) continue;
-        if (/["\u201C][^"\u201D]*$/.test(sentence.slice(0, m.index))) continue;   // inside someone's speech
-        if (!out.includes(c.title)) out.push(c.title);
+      cands.push({ title: c.title, names: names });
+    }
+    const ok = (sentence, at) => !NOT_DEATH.test(sentence.slice(0, at).split(/[,;:]/).pop()) && !/["\u201C][^"\u201D]*$/.test(sentence.slice(0, at));
+    // 1) the name and the death in one sentence
+    for (const c of cands) for (const sentence of sentences) {
+      if (!c.names.some(n => hasName(sentence, n))) continue;
+      const m = DEAD_RE.exec(sentence) || AFTER.exec(sentence);
+      if (m && ok(sentence, m.index) && !out.includes(c.title)) out.push(c.title);
+    }
+    // 2) a death phrase after a mention: the named character mentioned last before it (within ~400 characters)
+    let pos = 0;
+    for (const sentence of sentences) {
+      const m = AFTER.exec(sentence);
+      // only a sentence about "him/her/them", not a new nameless someone ("the soldier she shot lies lifeless")
+      const aboutThem = /\b(he|she|his|her|him|they|their|them)\b/i.test(sentence) &&
+        !/\b(the|a|an|another|one|that) (soldier|man|woman|enemy|guard|raider|bandit|attacker|creature|stranger|boy|girl|recruit|rider|fighter|cultist|beast|hound)s?\b/i.test(sentence);
+      if (m && aboutThem && ok(sentence, m.index)) {
+        const at = pos + m.index, from = Math.max(0, at - 400);
+        let best = null, bestAt = -1;
+        for (const c of cands) for (const n of c.names) {
+          const re = new RegExp("(^|[^\\w])" + esc(n) + "(?=$|[^\\w])", "gi");
+          let k; re.lastIndex = from;
+          const win = text.slice(0, at);
+          while ((k = re.exec(win))) if (k.index >= from && k.index > bestAt) { bestAt = k.index; best = c.title; }
+        }
+        if (best && !out.includes(best)) out.push(best);
       }
+      pos += sentence.length + 1;
     }
     return out.slice(0, 3);
   }

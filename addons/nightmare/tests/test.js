@@ -84,6 +84,20 @@ x.Nightmare.Input("> You sleep.");
 out = C(x, "Night again. You sleep.", 5);
 ok(!/short nightmare/.test(out), "dreams don't come every night");
 
+// 4b. a death written across sentences (live playtest 23 Dec)
+x = world(); setup(x); C(x, CALM, 1); wake(x);
+x.Nightmare.Input("> You stay with Pip."); C(x, "Pip is bleeding in the mud.", 2);
+x.Nightmare.Output("You hold Pip close in the mud. His fingers twitch again, brushing against your sleeve. It's the last time he moves. The life in his eyes flickers, dimming like a candle in a storm. His body goes slack, his limbs loose and lifeless.");
+ok((x.state.nightmare.dead || []).includes("Pip Callan"), "a death across sentences goes to the last-named character");
+x = world(); setup(x); C(x, CALM, 1); wake(x);
+x.Nightmare.Input("> You look."); C(x, FEAR, 2);
+x.Nightmare.Output("A boot lands in the mud beside you, splattering red over Pip's dead face.");
+ok((x.state.nightmare.dead || []).includes("Pip Callan"), "\"Pip's dead face\" counts");
+x = world(); setup(x); C(x, CALM, 1); wake(x);
+x.Nightmare.Input("> You look."); C(x, FEAR, 2);
+x.Nightmare.Output("Mara drags Pip behind the sandbags. The soldier she shot lies lifeless in the wire.");
+ok(!(x.state.nightmare.dead || []).length, "a nameless enemy's death after a mention is not given to Pip (one sentence: soldier)") ;
+
 // 5. no false deaths
 x = world(); setup(x); C(x, CALM, 1); wake(x);
 x.Nightmare.Input("> You fight."); C(x, FEAR, 2);
