@@ -1,5 +1,17 @@
 # Changelog
 
+## Genesis Alpha 1.0 (23 December 2026, built, not published)
+
+**Genesis Beta 1.2.3 + Valor + six Alpha engines, with points.** Built by `tools/build_alpha.py` into `alpha/` (engine code in `engines/alpha/alpha.js`); tests in `alpha/tests/test.js`, timing in `alpha/tests/bench.js`.
+- **Soul** (off by default): HP, Attack, Defence and MP in a [Soul] section, each with its own switch; durability for gear (with Forge on, a special item's Forge condition sets it, so there is one source). **Vigor** switch: hunger, thirst and tiredness for you and your party, rising with time; eating, drinking and sleeping in the story reset them. Rest and new days restore some HP.
+- **Chronicle:** every 40 turns the next update also writes a chapter summary onto the "Chronicle" card (no extra hidden turn); the AI is reminded of the latest two chapters. /chronicle asks for one now.
+- **Chrono:** time of day, days, seasons and weather on the "Chrono" card (editable). Signs of time passing in the story ("That evening", "The next morning", "Three days later") move the clock with no hidden turn; plans in dialogue don't. Weather is rolled each new day for the season. **Aging** switch: an Age line goes up each year.
+- **Gold:** a Money line for you and your party; money changing hands in the story ("You pay 15 gold", "hands you 30 gold") is counted at once; known prices on a "Prices" card that the AI sees when an item comes up.
+- **Saga:** quest cards (giver, goal, progress, reward, status); a money reward is paid when a quest is done (with Gold on).
+- **Bond** and **Voice** switches for the Character Engine (Alpha only): a Bonds line with levels from sworn enemy to close ally (at most two steps per update), and a lasting Voice line.
+- **Retry** undoes the retried reply's time, vigor and money changes.
+- **Points** on the "Genesis Engine" card: each engine and feature switch shows its points, with a running total against a recommended 20, a gentle note when over, and a long-story note past 1,500 cards. Never enforced. Measured against 1,000 cards: about 0.12 s per hook with everything on (Beta alone about 0.1 s), 0.5 s at 2,000 cards and 1.4 s at 3,000, on Claude's machine.
+
 ## Carnage Engine 1.0.1 (23 December 2026)
 
 - Cards whose names start with "The" ("The Ember Twins", "The Pyre Knight") are matched by their real name, never by "The", so wounds land on the right character.
