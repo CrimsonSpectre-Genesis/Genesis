@@ -1,5 +1,12 @@
 # Changelog
 
+## Guide fix: Genesis Beta 1.2.4, Dark Edition 1.2.4, Carnage 1.0.2, Nightmare 1.0.1, Ember 1.2.4, Alpha 1.0 (24 December 2026)
+
+Reported by a player: Guide ("Guided Continue") came back blank on Dark Edition.
+- **The cause** (checked live on the Workbench): AI Dungeon's Guide runs no Input hook, and scripts see it as a plain Continue (history type "continue", no guide text in the context; the guide is added after the scripts). So a Guide could land on a hidden update turn and show nothing.
+- **The fix:** an update turn whose reply has no tags and reads as story (the AI followed the guide) now shows that story, and the update waits for a later Continue. A guided story is never stored as a tag, even when the update's primer opened one (Dark Edition and Alpha closed it and filed the story as a Location). Carnage, Nightmare and Ember do the same on their own hidden turns. Retry of a hidden turn still gives a story turn.
+- Tests: `beta/tests/test124.js` (run on Beta, Dark Edition and Alpha). Standalones rebuilt from Beta 1.2.4.
+
 ## Genesis Alpha 1.0 (23 December 2026, built, not published)
 
 **Genesis Beta 1.2.3 + Valor + six Alpha engines, with points.** Built by `tools/build_alpha.py` into `alpha/` (engine code in `engines/alpha/alpha.js`); tests in `alpha/tests/test.js`, timing in `alpha/tests/bench.js`.

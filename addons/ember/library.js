@@ -1,5 +1,5 @@
 /* ==================================================================
-   EMBER ENGINE 1.2.3  -  a Genesis support script (add-on)
+   EMBER ENGINE 1.2.4  -  a Genesis support script (add-on)
    1.2.3: steadier hearts on long stories. Someone is only listed as an ex
    of another when a story card says they were lovers (the AI no longer
    makes the player an ex by mistake); secrets, curiosities and limits that
@@ -761,6 +761,10 @@ const Ember = (() => {
         E().lastUpdate = got ? turn() : turn() - CFG.every + 2;   // nothing usable: try again in 2 turns
         syncHeartsCard();
         settings();
+        // 1.2.4: no usable tags and a reply that reads as story (a Guide: AI Dungeon adds the player's
+        // guide after the scripts and the AI follows it): show the story instead of a blank turn
+        const story = String(text).replace(/%%[^%\n]*\|[^%\n]*\|[^%\n]*%%/g, "").replace(/%%[^\n]*$/, "").replace(/%%/g, "").replace(/\u200B/g, "").trim();
+        if (got <= 0 && story.length >= 60 && story.split(/\s+/).length >= 10 && !/\|/.test(story)) { log("Ember: the update turn came back as story (a Guide?), showing it"); return { text: story }; }
         return { text: ZW };                                 // hidden turn: shows nothing in the story
       }
       // Genesis tags still in the text means Ember runs above Genesis

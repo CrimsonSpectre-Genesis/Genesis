@@ -1,5 +1,5 @@
 /* ==================================================================
-   NIGHTMARE ENGINE 1.0  -  a Genesis support script (add-on)
+   NIGHTMARE ENGINE 1.0.1  -  a Genesis support script (add-on)
    Horror for scenarios rated Mature or Unrated only. Not monsters:
    fear. Dread that builds and breaks, characters with fears and
    breaking points, grief and guilt that follow them, and nightmares.
@@ -756,6 +756,10 @@ const Nightmare = (() => {
         syncMindsCard();
         syncThreatCards();
         settings();
+        // 1.0.1: no usable tags and a reply that reads as story (a Guide: AI Dungeon adds the player's
+        // guide after the scripts and the AI follows it): show the story instead of a blank turn
+        const story = String(text).replace(/~~[^~\n]*\|[^~\n]*\|[^~\n]*~~/g, "").replace(/~~[^\n]*$/, "").replace(/~~/g, "").replace(/\u200B/g, "").trim();
+        if (got <= 0 && story.length >= 60 && story.split(/\s+/).length >= 10 && !/\|/.test(story)) { log("Nightmare: the update turn came back as story (a Guide?), showing it"); return { text: story }; }
         return { text: ZW };
       }
       if (!DARK && /@@[^@\n|]+\|[^@\n|]+\|[^@\n]+@@|##[^#\n|]+\|[^#\n|]+\|[^#\n]+##/.test(text)) E().orderWarning = true;

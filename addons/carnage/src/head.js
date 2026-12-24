@@ -1,5 +1,5 @@
 /* ==================================================================
-   CARNAGE ENGINE 1.0.1  -  a Genesis support script (add-on)
+   CARNAGE ENGINE 1.0.2  -  a Genesis support script (add-on)
    Graphic violence and destruction, for scenarios rated Mature or
    Unrated only. Not just fights: battles, brawls, monster attacks,
    magic gone wrong, explosions, collapses and disasters, from a single

@@ -133,8 +133,8 @@ rep('    if (trackerTurn) text = (T().trackerPrimer || "@@") + text;   // re-att
         return l;
       }).join("\n");
     }''')
-rep("      if (real >= 1) { T().retryCheck = false;",
-    "      if (real >= 1 || T().valorOnlyUpdate) { T().retryCheck = false;")
+rep("      else if (real >= 1) { T().retryCheck = false;",
+    "      else if (real >= 1 || T().valorOnlyUpdate) { T().retryCheck = false;")
 # the update primer: a move that needs describing gets its tag started
 rep("    T().trackerPrimer = primer;",
     r'''    T().valorOnlyUpdate = chosen.length === 1 && chosen[0] === "valor" && !G.scene && !G.status && !T().valorLookAsked;

@@ -1,5 +1,8 @@
 /* =====================================================================
-   MASTERY ENGINE : GENESIS 1.2.3  (Genesis Core + Mastery Engine; built from Genesis Beta 1.2.3)
+   MASTERY ENGINE : GENESIS 1.2.4  (Genesis Core + Mastery Engine; built from Genesis Beta 1.2.4)
+   Beta 1.2.4: a Guide never comes back blank. AI Dungeon's Guide looks like a Continue to
+   scripts, so it could land on an update turn; if the AI writes story there, the story is shown
+   and the update runs on a later Continue (and Retry of a hidden turn still gives a story).
    Beta 1.2.3: a stray quote mark the AI leaves at the start or end of a goal,
    thought or memory is removed (older cards are tidied too).
    Beta 1.2.2: tidier cards on long stories. A Location is only the place's name
@@ -333,6 +336,16 @@ function lastTurnTyped() {
 function lastTurnHidden() {
   const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
   return !!h && typeof h.text === "string" && h.text.includes("\u200B") && !/[^\s\u200B]/.test(h.text);
+}
+// a reply that reads as story: a few sentences of prose, no tag pieces
+function looksLikeStory(s) {
+  const t = String(s || "").replace(/\u200B/g, "").trim();
+  return t.length >= 60 && t.split(/\s+/).length >= 10 && !/\|/.test(t) && /[a-z]{3}/i.test(t);
+}
+// the reply without any tags or tag pieces (what a Guide turn wrote as story)
+function storyPart(s) {
+  return String(s || "").replace(TAG_RE, "").replace(/(@@|\[\[)[^@\]\n]*$/, "").replace(/^[^\n]*\|[^\n]*\n/, "")
+    .replace(/@@|\[\[|\]\]/g, "").replace(/\u200B/g, "").trim();
 }
 function isCheckTurn() {
   const t = currentTurn();
@@ -2204,12 +2217,17 @@ function TrackerOutput(text) {
     if (trackerTurn) { T().forceCheck = false; T().pendingCheck = false; }
 
     const tags = text.match(TAG_RE) || [];
+    let real = 0, storyBack = false;
     if (trackerTurn || tags.length) log("Tracker: " + tags.length + " tag(s) " + tags.join(" "));
     if (trackerTurn) {
       // a tag with a real value counts; an empty update ("Scene|loc|") is tried once more,
       // a couple of story turns later, then waits for the next scheduled update
-      const real = tags.filter(t => !/\|\s*(?:@@|\]\])$/.test(t) && !/^@@Scene\|player\|/i.test(t)).length;
-      if (real >= 1) { T().retryCheck = false; T().retries = 0; T().failStreak = 0; T().lastGoodUpdate = currentTurn(); }
+      real = tags.filter(t => !/\|\s*(?:@@|\]\])$/.test(t) && !/^@@Scene\|player\|/i.test(t)).length;
+      // a reply with no tag marks at all that reads as story (a Guide) is never taken as tags,
+      // even though the primer in front of it opens one
+      storyBack = (!/@@|\[\[|\]\]|\|/.test(original) || !real) && looksLikeStory(storyPart(original));
+      if (storyBack) text = storyPart(original);   // shown as story below; the update runs on a later Continue
+      else if (real >= 1) { T().retryCheck = false; T().retries = 0; T().failStreak = 0; T().lastGoodUpdate = currentTurn(); }
       else if ((T().retries || 0) < 1) {
         T().retryCheck = true; T().retries = 1; T().retryAt = (T().lastCheckTurn || 0) + 1 + TRACK.retryGap;
         log("Tracker: update came back empty, one retry in " + TRACK.retryGap + " turns");
@@ -2224,7 +2242,12 @@ function TrackerOutput(text) {
     if (tags.length || !T().tidied) { tidyCards(); T().tidied = true; }
     if (!trackerTurn) autoManager();          // Genesis core: never on an engine update turn
 
-    if (trackerTurn) return { text: "\u200B" };   // tracker turn: show nothing in the story
+    // 1.2.4: an update turn that came back as story and no tags (a Guide: AI Dungeon adds the
+    // player's guide after the scripts, and the AI follows it) shows that story instead of a blank.
+    if (trackerTurn && storyBack) {
+      log("Tracker: the update turn came back as story (a Guide?), showing it; the update waits");
+      T().pendingCheck = true;
+    } else if (trackerTurn) return { text: "\u200B" };   // tracker turn: show nothing in the story
     followMove(text);                              // 1.2.2: the scene follows you between updates
 
     text = text.replace(/(@@|\[\[)[^@\]\n]*$/, "");        // remove a half-written tag at the end

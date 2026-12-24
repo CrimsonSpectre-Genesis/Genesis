@@ -434,6 +434,10 @@
         if (got > 0) { E().lastUpdate = turn(); E().retryAt = 0; } else E().retryAt = turn() + 2;   // nothing usable: try again in 2 turns
         syncWoundsCard();
         settings();
+        // 1.0.2: no usable tags and a reply that reads as story (a Guide: AI Dungeon adds the player's
+        // guide after the scripts and the AI follows it): show the story instead of a blank turn
+        const story = String(text).replace(/##[^#\n]*\|[^#\n]*\|[^#\n]*##/g, "").replace(/##[^\n]*$/, "").replace(/##/g, "").replace(/\u200B/g, "").trim();
+        if (got <= 0 && story.length >= 60 && story.split(/\s+/).length >= 10 && !/\|/.test(story)) { log("Carnage: the update turn came back as story (a Guide?), showing it"); return { text: story }; }
         return { text: ZW };                                 // hidden turn: shows nothing in the story
       }
       if (/@@[^@\n|]+\|[^@\n|]+\|[^@\n]+@@/.test(text)) E().orderWarning = true;

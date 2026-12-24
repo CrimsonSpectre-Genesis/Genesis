@@ -1,5 +1,5 @@
 /* ==================================================================
-   NIGHTMARE ENGINE 1.0  -  a Genesis support script (add-on)
+   NIGHTMARE ENGINE 1.0.1  -  a Genesis support script (add-on)
    Horror for scenarios rated Mature or Unrated only. Not monsters:
    fear. Dread that builds and breaks, characters with fears and
    breaking points, grief and guilt that follow them, and nightmares.

@@ -204,9 +204,10 @@ rep('    : k === "valor" ? isMoveCard(c)\n',
     '    : k === "soul" ? isCharCard(c) && /\\[Soul\\]/.test(c.entry || "")\n', "cards of")
 
 # ---- Output ----
-rep('    if (trackerTurn) return { text: "\\u200B" };   // tracker turn: show nothing in the story',
-    '    if (trackerTurn) { alphaS().undo = null; alphaUpkeep(); }\n'
-    '    if (trackerTurn) return { text: "\\u200B" };   // tracker turn: show nothing in the story', "output tracker")
+rep('    } else if (trackerTurn) return { text: "\\u200B" };   // tracker turn: show nothing in the story',
+    '    } else if (trackerTurn) { alphaS().undo = null; alphaUpkeep(); return { text: "\\u200B" }; }   // tracker turn: show nothing in the story', "output tracker")
+rep('      T().pendingCheck = true;\n    } else if',
+    '      T().pendingCheck = true;\n      alphaS().undo = null;                         // Alpha: a Guide turn is not undone by Retry\n    } else if', "output guide")
 rep("    if (engineOn(\"valor\")) countUses(namedMoves(text));",
     "    if (engineOn(\"valor\")) countUses(namedMoves(text));\n"
     "    alphaCues(text);                               // Alpha: time passing, meals and sleep, money changing hands\n"
