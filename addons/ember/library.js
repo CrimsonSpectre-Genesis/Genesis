@@ -656,7 +656,12 @@ const Ember = (() => {
       // never right after a hidden turn (Genesis's or our own): wait for the next Continue
       const h = typeof history !== "undefined" && history.length ? history[history.length - 1] : null;
       const afterHidden = !!h && typeof h.text === "string" && h.text.includes(ZW) && !/[^\s\u200B]/.test(h.text);
-      if (E().force || (due && !E().typed && !afterHidden)) {
+      // Retry runs the same turn again (same turn number, same last entry): never a hidden turn then,
+      // so Retry always gives a story (a Guide that landed on a hidden turn included)
+      const turnKey = t + ":" + (h && typeof h.text === "string" ? h.text.length + ":" + h.text.slice(-60) : "");
+      const retried = E().turnKey === turnKey;
+      E().turnKey = turnKey;
+      if (E().force || (due && !E().typed && !afterHidden && !retried)) {
         E().force = false;
         E().emberTurn = true;
         const known = Object.values(H()).slice(0, 6).map(h => h.name + ": " + (h.nature || "?") + (romanceText(h) ? "; " + romanceText(h) : "") + "; spark " + h.spark).join(" / ");
